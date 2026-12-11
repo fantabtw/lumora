@@ -10,7 +10,7 @@ namespace Glowbeat
     /// Needs a (free) Discord application ID — its name is what Discord shows after "Listening to".
     public class DiscordPresence : IDisposable
     {
-        NamedPipeClientStream _pipe; string _clientId = ""; string _last = ""; bool _busy;
+        NamedPipeClientStream _pipe; string _clientId = ""; string _last = "", _lastNote = ""; bool _busy;
 
         async Task<bool> Connect(string clientId)
         {
@@ -66,6 +66,15 @@ namespace Glowbeat
                 }
                 await Send(1, JsonSerializer.Serialize(new { cmd = "SET_ACTIVITY", nonce = Guid.NewGuid().ToString(), args = new { pid = Environment.ProcessId, activity } }));
                 _last = key;
+                // read Discord's answer so a rejected status is visible in the log instead of failing silently
+                var buf = new byte[4096]; var read = _pipe.ReadAsync(buf, 0, buf.Length);
+                if (await Task.WhenAny(read, Task.Delay(1500)) == read && read.Result > 8)
+                {
+                    var reply = Encoding.UTF8.GetString(buf, 8, read.Result - 8);
+                    bool err = reply.Contains("\"evt\":\"ERROR\"");
+                    var note = err ? "Discord REJECTED the status: " + (reply.Length > 300 ? reply[..300] : reply) : "Discord accepted the status" + (reply.Contains("\"buttons\"") ? " (with the Get Lumora button)" : " (no button in reply)");
+                    if (note != _lastNote) { _lastNote = note; try { System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "perf.log"), $"{DateTime.Now:T} {note}" + Environment.NewLine); } catch { } }
+                }
             }
             catch { Dispose(); }
             finally { _busy = false; }
