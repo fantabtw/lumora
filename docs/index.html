@@ -137,8 +137,9 @@
   #demo .bar button:focus-visible,#demo .card:focus-visible,#demo .row:focus-visible{outline:2px solid #fff;outline-offset:2px}
   #demo .bar .art{background-size:cover;background-position:center}
   #demo .bar .meta span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #demo .prog.paused::after{animation-play-state:paused}
-  #demo .lyric{transition:opacity .4s}
+  #demo .prog::after{display:none}
+  #demo .prog{overflow:hidden}
+  #demo-fill{height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,var(--pink),var(--blue))}
 
   section{padding:86px 0}
   h2{font-size:clamp(30px,4.6vw,50px);letter-spacing:-.03em;line-height:1.08;margin:0 0 12px;font-weight:800;text-wrap:balance}
@@ -231,7 +232,6 @@
         <div id="demo-rows"></div>
       </div>
       <div class="cards" id="demo-cards"></div>
-      <div class="lyric" id="demo-lyric">&#9834; lyrics appear here, in time</div>
       <div class="bar">
         <span class="dot"></span>
         <span class="ctl">
@@ -240,10 +240,10 @@
           <button type="button" id="demo-next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></button>
         </span>
         <i class="art" id="demo-art"></i>
-        <div class="meta"><span id="demo-title">&nbsp;</span><small id="demo-artist">&nbsp;</small><div class="prog" id="demo-prog"></div></div>
+        <div class="meta"><span id="demo-title">&nbsp;</span><small id="demo-artist">&nbsp;</small><div class="prog" id="demo-prog"><div id="demo-fill"></div></div></div>
       </div>
     </div>
-    <p class="caption">A live demo. Click any song card, any row in the list, or the player buttons. Covers and titles come from Apple's public catalog; nothing plays sound here.</p>
+    <p class="caption">A live demo. Click any song to hear a 30-second preview, or use the player buttons. Covers and previews come from Apple's public catalog.</p>
   </div>
 
   <section id="film" style="padding-bottom:20px"><div class="wrap" style="text-align:center">
@@ -373,17 +373,24 @@
     ];
     const rows = document.getElementById('demo-rows'), cards = document.getElementById('demo-cards');
     const bgA = document.getElementById('demo-bg-a'), bgB = document.getElementById('demo-bg-b');
-    let cur = 0, playing = true, front = bgA;
+    let cur = 0, playing = false, front = bgA;
+    const audio = new Audio(); audio.preload = 'none'; audio.volume = 0.7;
+    const fill = document.getElementById('demo-fill'), icon = document.getElementById('demo-play-icon'), playBtn = document.getElementById('demo-play');
+    const showPlaying = on => { playing = on; icon.setAttribute('d', on ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M7 4l13 8-13 8z'); playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+    audio.addEventListener('timeupdate', () => { if (audio.duration) fill.style.width = (100 * audio.currentTime / audio.duration) + '%'; });
+    audio.addEventListener('playing', () => showPlaying(true)); audio.addEventListener('pause', () => showPlaying(false));
+    audio.addEventListener('ended', () => select(cur + 1, true));            // a preview finished: move to the next song, like a queue
+    const start = () => { const sg = SONGS[cur]; if (!sg.preview) return; if (audio.src !== sg.preview) { audio.src = sg.preview; fill.style.width = '0'; } audio.play().catch(() => showPlaying(false)); };
     SONGS.forEach((sg, i) => {
       const r = document.createElement('div'); r.className = 'row'; r.tabIndex = 0; r.setAttribute('role', 'button');
       r.innerHTML = '<i class="' + sg.g + '"></i><span></span>'; r.lastChild.textContent = sg.t; rows.appendChild(r);
       const c = document.createElement('div'); c.className = 'card'; c.tabIndex = 0; c.setAttribute('role', 'button');
       c.innerHTML = '<i class="' + sg.g + '"></i><b></b><em></em>'; c.children[1].textContent = sg.t; c.children[2].textContent = sg.a; cards.appendChild(c);
-      [r, c].forEach(el => { el.addEventListener('click', () => select(i)); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } }); });
+      [r, c].forEach(el => { el.addEventListener('click', () => select(i, true)); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i, true); } }); });
       sg.row = r; sg.card = c;
     });
     function paint(el, sg){ if (sg.img) { el.style.backgroundImage = 'url("' + sg.img + '")'; } }
-    function select(i){
+    function select(i, play){
       cur = (i + SONGS.length) % SONGS.length; const n = SONGS.length, sg = SONGS[cur];
       SONGS.forEach((x, k) => {
         let pos = k - cur; if (pos > n / 2) pos -= n; if (pos < -n / 2) pos += n;      // wrap so songs sit on both sides
@@ -395,16 +402,13 @@
       const art = document.getElementById('demo-art'); art.className = 'art ' + sg.g; art.style.backgroundImage = sg.img ? 'url("' + sg.img + '")' : '';
       const back = front === bgA ? bgB : bgA;                                          // crossfade the backdrop to the new cover
       if (sg.img) { back.style.backgroundImage = 'url("' + sg.img + '")'; back.classList.add('show'); front.classList.remove('show'); front = back; }
-      const prog = document.getElementById('demo-prog'); prog.style.animation = 'none'; prog.offsetWidth; prog.style.animation = '';   // restart the progress bar
-      const ly = document.getElementById('demo-lyric'); ly.style.opacity = 0; setTimeout(() => ly.style.opacity = '', 350);
+      if (play) start();                                                          // a click is what lets the browser play sound
+      else if (audio.src && audio.src !== (sg.preview || '')) { audio.pause(); fill.style.width = '0'; }
     }
-    document.getElementById('demo-prev').addEventListener('click', () => select(cur - 1));
-    document.getElementById('demo-next').addEventListener('click', () => select(cur + 1));
-    document.getElementById('demo-play').addEventListener('click', e => {
-      playing = !playing; document.getElementById('demo-prog').classList.toggle('paused', !playing);
-      document.getElementById('demo-play-icon').setAttribute('d', playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M7 4l13 8-13 8z');
-      e.currentTarget.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    });
+    document.getElementById('demo-prev').addEventListener('click', () => select(cur - 1, true));
+    document.getElementById('demo-next').addEventListener('click', () => select(cur + 1, true));
+    playBtn.addEventListener('click', () => { if (playing) audio.pause(); else start(); });
+    showPlaying(false);
     select(0);
     // real covers from Apple's public catalog (JSONP, so it works from any site); the coloured tiles stay if it can't be reached
     SONGS.forEach((sg, i) => {
@@ -412,8 +416,8 @@
       window[cb] = d => {
         const hit = (d.results || []).find(x => x.artistName && x.artistName.toLowerCase().includes(sg.a.toLowerCase()) && x.trackName && x.trackName.toLowerCase().startsWith(sg.t.toLowerCase())) || null;
         if (hit && hit.artworkUrl100) {
-          sg.img = hit.artworkUrl100.replace('100x100bb', '600x600bb');
-          paint(sg.card.firstChild, sg); paint(sg.row.firstChild, sg); if (i === cur) select(cur);
+          sg.img = hit.artworkUrl100.replace('100x100bb', '600x600bb'); sg.preview = hit.previewUrl || null;
+          paint(sg.card.firstChild, sg); paint(sg.row.firstChild, sg); if (i === cur && !playing) select(cur);
         }
         delete window[cb]; sc.remove();
       };
