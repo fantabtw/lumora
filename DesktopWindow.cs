@@ -311,7 +311,10 @@ namespace Glowbeat
             if (key == _coverKey || _m.Title.Length == 0) return; _coverKey = key;
             ImageSource pic = _m.Art;   // what Windows reports: always the right cover, but small
             var songOnly = _m.Title + "|" + _m.Artist;
+            bool shownQuick = false;
             if (songOnly == _sharpKey && _sharpCover != null) { pic = _sharpCover; goto styled; }   // same song, only the styling changed: no re-download
+            // the new song's cover goes up straight away from what Windows already has; the sharper copy replaces it when it arrives
+            if (pic != null) { Show(pic, 0, 280); shownQuick = true; }
             try
             {   // Spotify's own 640px cover for exactly this track (never a guess from a search)
                 if (SpotifyOn)
@@ -329,28 +332,33 @@ namespace Glowbeat
             catch { }
             if (key != _coverKey || pic == null) return;
             _sharpCover = pic as BitmapSource; _sharpKey = songOnly;
+            if (shownQuick && ReferenceEquals(pic, _m.Art)) return;   // nothing sharper was found: what is showing already is the cover
             styled:
-            // soft focus: colours and shapes of the cover without sharp detail fighting the glass cards on top of it
-            // Sharp = the cover as it is · Soft = clearly the cover, edges gently softened · Dreamy = colours and shapes only
-            if (pic is BitmapSource sharp)
+            Show(pic, shownQuick ? .55 : 0, shownQuick ? 500 : 700);
+
+            // Styles a cover for the backdrop (fit, softness) and puts it on screen.
+            void Show(ImageSource pic, double from, int ms)
             {
-                try
+                if (pic is BitmapSource sharp)
                 {
-                    if (_cfg.CoverFit == "Balanced")
-                    {   // meet in the middle: trim an eighth off the top and bottom, so the rest only has to widen by a third to fill a wide screen
-                        double screen = Math.Max(1, ActualWidth / Math.Max(1, ActualHeight)), keep = Math.Min(1, 1 / Math.Sqrt(screen));   // 16:9 -> keep 75% of the height
-                        int ch = Math.Max(8, (int)(sharp.PixelHeight * keep)), cy = (sharp.PixelHeight - ch) / 2;
-                        var cut = new CroppedBitmap(sharp, new Int32Rect(0, cy, sharp.PixelWidth, ch)); cut.Freeze(); sharp = cut; pic = cut;
+                    try
+                    {
+                        if (_cfg.CoverFit == "Balanced")
+                        {   // meet in the middle: trim an eighth off the top and bottom, so the rest only has to widen by a third to fill a wide screen
+                            double screen = Math.Max(1, ActualWidth / Math.Max(1, ActualHeight)), keep = Math.Min(1, 1 / Math.Sqrt(screen));   // 16:9 -> keep 75% of the height
+                            int ch = Math.Max(8, (int)(sharp.PixelHeight * keep)), cy = (sharp.PixelHeight - ch) / 2;
+                            var cut = new CroppedBitmap(sharp, new Int32Rect(0, cy, sharp.PixelWidth, ch)); cut.Freeze(); sharp = cut; pic = cut;
+                        }
+                        int bleed = _cfg.CoverFit == "Whole cover" ? 0 : _cfg.CoverFit == "Fill screen" ? 40 : 0;   // Stretch: a sliver of bleed keeps blurred edges solid   // whole-cover mode must not trim the picture
+                        if (_cfg.CoverSharpness == "Dreamy") pic = MediaService.MakeBlur(sharp, 512, 11, bleed);
+                        else if (_cfg.CoverSharpness != "Sharp") pic = MediaService.MakeBlur(sharp, Math.Min(1600, Math.Max(900, sharp.PixelWidth)), sharp.PixelWidth >= 1500 ? 6 : 4.5, bleed);
                     }
-                    int bleed = _cfg.CoverFit == "Whole cover" ? 0 : _cfg.CoverFit == "Fill screen" ? 40 : 0;   // Stretch: a sliver of bleed keeps blurred edges solid   // whole-cover mode must not trim the picture
-                    if (_cfg.CoverSharpness == "Dreamy") pic = MediaService.MakeBlur(sharp, 512, 11, bleed);
-                    else if (_cfg.CoverSharpness != "Sharp") pic = MediaService.MakeBlur(sharp, Math.Min(1600, Math.Max(900, sharp.PixelWidth)), sharp.PixelWidth >= 1500 ? 6 : 4.5, bleed);
+                    catch { }
                 }
-                catch { }
+                if (key != _coverKey) return;
+                _cover.Source = pic;
+                _cover.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(from, 1, TimeSpan.FromMilliseconds(ms)));
             }
-            if (key != _coverKey) return;
-            _cover.Source = pic;
-            _cover.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(900)));
         }
 
         double _shadeBase; bool _autoShade;
