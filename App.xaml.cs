@@ -91,6 +91,41 @@ namespace Glowbeat
                 };
                 tt.Start();
             }
+            // --shots <folder>: saves real pictures of the app for the promo film (desktop view on two songs, the lyrics, the window, settings)
+            var shAt = Array.IndexOf(e.Args, "--shots");
+            if (shAt >= 0 && shAt + 1 < e.Args.Length)
+            {
+                var dir = e.Args[shAt + 1]; System.IO.Directory.CreateDirectory(dir);
+                void Save(FrameworkElement el, string name, bool png)
+                {
+                    if (el == null || el.ActualWidth < 2) return;
+                    var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap((int)el.ActualWidth, (int)el.ActualHeight, 96, 96, PixelFormats.Pbgra32); rtb.Render(el);
+                    System.Windows.Media.Imaging.BitmapEncoder enc = png ? new System.Windows.Media.Imaging.PngBitmapEncoder() : new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 93 };
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                    using var f = System.IO.File.Create(System.IO.Path.Combine(dir, name)); enc.Save(f);
+                }
+                var sh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(11) };
+                sh.Tick += async (_, __) =>
+                {
+                    sh.Stop();
+                    try
+                    {
+                        string info = $"song1={_media.Title} | {_media.Artist}" + Environment.NewLine;
+                        Save((FrameworkElement)_desk.Content, "desk1.jpg", false); Save((FrameworkElement)_main.Content, "window1.png", true);
+                        for (int i = 0; i < 12 && !_lyr.IsVisible; i++) await System.Threading.Tasks.Task.Delay(700);
+                        if (_lyr.IsVisible) Save((FrameworkElement)_lyr.Content, "lyrics1.png", true);
+                        _media.Next(); await System.Threading.Tasks.Task.Delay(11000);
+                        info += $"song2={_media.Title} | {_media.Artist}" + Environment.NewLine;
+                        Save((FrameworkElement)_desk.Content, "desk2.jpg", false);
+                        for (int i = 0; i < 12 && !_lyr.IsVisible; i++) await System.Threading.Tasks.Task.Delay(700);
+                        if (_lyr.IsVisible) Save((FrameworkElement)_lyr.Content, "lyrics2.png", true);
+                        _main.OpenSettings(); await System.Threading.Tasks.Task.Delay(900); Save((FrameworkElement)_main.Content, "settings.png", true);
+                        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), info);
+                    }
+                    catch (Exception ex) { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), "ERROR " + ex); }
+                };
+                sh.Start();
+            }
             if (e.Args.Contains("--sweep"))
             {
                 var st = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
