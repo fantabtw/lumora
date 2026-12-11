@@ -119,6 +119,8 @@ namespace Glowbeat
                         Save((FrameworkElement)_desk.Content, "desk2.jpg", false);
                         for (int i = 0; i < 12 && !_lyr.IsVisible; i++) await System.Threading.Tasks.Task.Delay(700);
                         if (_lyr.IsVisible) Save((FrameworkElement)_lyr.Content, "lyrics2.png", true);
+                        for (int k = 1; k <= 5; k++) { _desk.ScrollListTo(k); await System.Threading.Tasks.Task.Delay(450); Save((FrameworkElement)_desk.Content, $"scroll{k}.jpg", false); }
+                        _desk.ScrollListTo(0);
                         _main.OpenSettings(); await System.Threading.Tasks.Task.Delay(900); Save((FrameworkElement)_main.Content, "settings.png", true);
                         System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), info);
                     }

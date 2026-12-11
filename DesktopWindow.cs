@@ -559,6 +559,8 @@ namespace Glowbeat
 
         static void Log(string s) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "perf.log"), $"{DateTime.Now:T} {s}" + Environment.NewLine); } catch { } }
 
+        /// Scrolls the Continue Playing list to a row (used when capturing the feature film).
+        public void ScrollListTo(int n) { _listOffset = Math.Clamp(n, 0, Math.Max(0, _rows.Count - 3)); ShowRows(); }
         readonly BlurEffect _listBlur = new() { Radius = 0, KernelType = KernelType.Gaussian };
         /// animate = a new song: rows glide in one after another while the list comes into focus. Plain scrolling stays instant.
         void ShowRows(bool animate = false)
