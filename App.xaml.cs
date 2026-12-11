@@ -165,7 +165,7 @@ namespace Glowbeat
             _loop = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
             _loop.Tick += Frame; _loop.Start();
             var fs = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            fs.Tick += (_, __) => { _discord.Update(_cfg.DiscordStatus && !_cfg.AllOff ? _cfg.DiscordAppId : "", _media.Title.Length > 0 ? _media.Title : null, _media.Artist, _media.AlbumTitle, _media.Playing, _media.Position, _media.Duration, _artUrl, _cfg.DiscordButtonUrl); _media.PreferredApp = _cfg.MusicApp; _media.Recheck(); _media.Poll(); _onBattery = WF.SystemInformation.PowerStatus.PowerLineStatus == WF.PowerLineStatus.Offline; UpdateVisibility(); }; fs.Start();
+            fs.Tick += (_, __) => { _discord.Update(_cfg.DiscordStatus && !_cfg.AllOff ? _cfg.DiscordAppId : "", _media.Title.Length > 0 ? _media.Title : null, _media.Artist, _media.AlbumTitle, _media.Playing, _media.Position, _media.Duration, _artUrl, _cfg.DiscordButtonUrl, Doing()); _media.PreferredApp = _cfg.MusicApp; _media.Recheck(); _media.Poll(); _onBattery = WF.SystemInformation.PowerStatus.PowerLineStatus == WF.PowerLineStatus.Offline; UpdateVisibility(); }; fs.Start();
             _main.SettingsChanged += ApplySettings;
             _main.ConnectRequested += ConnectSpotify;
             Glowbeat.MainWindow.GetAutostart = () => Autostart; Glowbeat.MainWindow.SetAutostart = v => Autostart = v;
@@ -254,6 +254,13 @@ namespace Glowbeat
             V((mem1 - mem0) < 220L * 1024 * 1024, $"memory after flipping everything: {mem0 / 1048576} MB -> {mem1 / 1048576} MB");
             V(_errorCount == 0, $"errors caught during the whole sweep: {_errorCount}");
             return sb.ToString();
+        }
+
+        /// What to tell Discord you are doing: the page you have open in the window, or Desktop mode.
+        string Doing()
+        {
+            try { var w = _main?.Doing() ?? ""; if (w.Length > 0) return w; } catch { }
+            return _cfg.DesktopMode && !_cfg.AllOff && _desk?.IsVisible == true ? "Desktop mode" : "";
         }
 
         static void LogError(Exception ex)

@@ -40,9 +40,11 @@ namespace Glowbeat
         }
 
         /// title == null clears the status.
-        public async void Update(string clientId, string title, string artist, string album, bool playing, TimeSpan pos, TimeSpan dur, string artUrl = null, string buttonUrl = null)
+        public async void Update(string clientId, string title, string artist, string album, bool playing, TimeSpan pos, TimeSpan dur, string artUrl = null, string buttonUrl = null, string doing = "")
         {
-            var key = $"{clientId}|{title}|{artist}|{playing}|{(int)(pos.TotalSeconds / 15)}|{artUrl}|{buttonUrl}";
+            doing ??= "";
+            if (string.IsNullOrEmpty(title) && doing.Length > 0) { title = doing; artist = "Nothing playing"; album = "Lumora"; playing = false; doing = ""; }   // no song: the status is what you are browsing
+            var key = $"{clientId}|{title}|{artist}|{playing}|{(int)(pos.TotalSeconds / 15)}|{artUrl}|{buttonUrl}|{doing}";
             if (key == _last || _busy) return; _busy = true;
             try
             {
@@ -59,8 +61,8 @@ namespace Glowbeat
                     assets["large_image"] = string.IsNullOrEmpty(artUrl) ? "logo" : artUrl;
                     a["assets"] = assets;
                     if (playing && dur.TotalSeconds > 0)
-                    { a["state"] = Clip(artist); a["timestamps"] = new { start = now - (long)pos.TotalSeconds, end = now + (long)(dur - pos).TotalSeconds }; }
-                    else a["state"] = "Paused · browsing Lumora";
+                    { a["state"] = Clip(doing.Length > 0 ? artist + "  ·  " + doing : artist); a["timestamps"] = new { start = now - (long)pos.TotalSeconds, end = now + (long)(dur - pos).TotalSeconds }; }
+                    else a["state"] = artist == "Nothing playing" ? "Nothing playing" : Clip("Paused  ·  " + (doing.Length > 0 ? doing : "Browsing Lumora"));
                     if (Uri.IsWellFormedUriString(buttonUrl, UriKind.Absolute)) a["buttons"] = new[] { new { label = "Get Lumora", url = buttonUrl } };
                     activity = a;
                 }

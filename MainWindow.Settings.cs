@@ -37,6 +37,15 @@ namespace Glowbeat
             return (shown, total);
         }
         public void CloseSettings() { _settingsQuery = ""; if (_settings.Visibility == Visibility.Visible) ToggleSettings(); }
+        /// For the Discord status: what the person is doing in this window right now ("" when it isn't in front).
+        public string Doing()
+        {
+            if (!IsVisible || WindowState == WindowState.Minimized || !IsActive) return "";
+            if (_welcome.Visibility == Visibility.Visible) return "Setting up Lumora";
+            if (_settings.Visibility == Visibility.Visible) return "Browsing settings";
+            if (_search.Text.Trim().Length > 0) return "Searching for songs";
+            return _tab switch { "Queue" => "Browsing the queue", "Playlists" => "Browsing playlists", "Songs" => "Browsing songs", _ => "Browsing Lumora" };
+        }
         public void OpenSettings() { if (_settings.Visibility != Visibility.Visible) ToggleSettings(); }
         void ToggleSettings()
         {
