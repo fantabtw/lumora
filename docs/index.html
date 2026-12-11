@@ -111,6 +111,34 @@
   .lyric{position:absolute;right:5%;top:30%;width:24%;text-align:center;font-weight:800;font-size:clamp(8px,1.7vw,21px);text-shadow:0 2px 18px rgba(0,0,0,.7);animation:rise 5s ease-in-out infinite}
   @keyframes rise{0%{opacity:0;transform:translateY(14px);filter:blur(6px)}14%,82%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-14px);filter:blur(6px)}}
   .caption{text-align:center;color:var(--dim);font-size:13.5px;margin-top:14px}
+  /* live demo */
+  .cover-bg{position:absolute;inset:-12%;background-size:cover;background-position:center;filter:blur(34px) saturate(1.25);opacity:0;transition:opacity .9s ease}
+  .cover-bg.show{opacity:.62}
+  #demo .wash{opacity:.45;transition:opacity .9s}
+  #demo .card{cursor:pointer;left:37.5%;transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .4s,filter .25s,box-shadow .25s}
+  #demo .card i{background-size:cover;background-position:center}
+  #demo .card:hover{filter:brightness(1.18);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 0 34px rgba(255,255,255,.28),0 14px 40px rgba(0,0,0,.45)}
+  #demo .card[data-pos="-2"]{transform:translateX(-150%) rotateY(34deg) translateZ(-90px);z-index:1}
+  #demo .card[data-pos="-1"]{transform:translateX(-82%) rotateY(30deg) translateZ(-40px);z-index:2}
+  #demo .card[data-pos="0"]{transform:translateZ(40px) scale(1.06);z-index:3}
+  #demo .card[data-pos="1"]{transform:translateX(82%) rotateY(-30deg) translateZ(-40px);z-index:2}
+  #demo .card[data-pos="2"]{transform:translateX(150%) rotateY(-34deg) translateZ(-90px);z-index:1}
+  #demo .card[data-pos="0"]:hover{transform:translateZ(70px) scale(1.1)}
+  #demo .card[data-pos="-1"]:hover{transform:translateX(-82%) rotateY(22deg) translateZ(0)}
+  #demo .card[data-pos="1"]:hover{transform:translateX(82%) rotateY(-22deg) translateZ(0)}
+  #demo .card[data-pos="-2"]:hover{transform:translateX(-150%) rotateY(26deg) translateZ(-50px)}
+  #demo .card[data-pos="2"]:hover{transform:translateX(150%) rotateY(-26deg) translateZ(-50px)}
+  #demo .row{cursor:pointer;transition:background .2s,color .2s,transform .2s}
+  #demo .row i{background-size:cover;background-position:center}
+  #demo .row:hover{background:rgba(255,255,255,.12);transform:translateX(3px)}
+  #demo .row.on:hover{background:var(--glass)}
+  #demo .bar button{all:unset;cursor:pointer;display:grid;place-items:center;padding:5px;border-radius:50%;transition:background .2s,transform .15s}
+  #demo .bar button:hover{background:rgba(255,255,255,.18)} #demo .bar button:active{transform:scale(.88)}
+  #demo .bar button:focus-visible,#demo .card:focus-visible,#demo .row:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #demo .bar .art{background-size:cover;background-position:center}
+  #demo .bar .meta span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #demo .prog.paused::after{animation-play-state:paused}
+  #demo .lyric{transition:opacity .4s}
 
   section{padding:86px 0}
   h2{font-size:clamp(30px,4.6vw,50px);letter-spacing:-.03em;line-height:1.08;margin:0 0 12px;font-weight:800;text-wrap:balance}
@@ -194,37 +222,28 @@
     </div>
     <p class="fine">One file, about 78 MB. Installs itself, no admin rights needed.</p>
 
-    <div class="stage" aria-label="Illustration of Lumora's desktop mode: a large clock, an up-next list, song cards and a player bar over a colourful backdrop">
+    <div class="stage" id="demo" aria-label="Live demo of Lumora's desktop mode: a clock, an up-next list, song cards and a player bar. Click any song.">
+      <div class="cover-bg" id="demo-bg-a"></div><div class="cover-bg" id="demo-bg-b"></div>
       <div class="wash"></div><div class="shade"></div>
       <div class="clock"><small>Fri Dec 11</small><b>9:41</b></div>
       <div class="list">
         <h4>Continue Playing</h4><p>Up next on Spotify</p>
-        <div class="row on"><i class="a3"></i><span>Night Drive</span></div>
-        <div class="row"><i class="a4"></i><span>Paper Planes Home</span></div>
-        <div class="row"><i class="a5"></i><span>Golden Hour Again</span></div>
-        <div class="row"><i class="a1"></i><span>Slow Burn</span></div>
-        <div class="row"><i class="a6"></i><span>After the Rain</span></div>
+        <div id="demo-rows"></div>
       </div>
-      <div class="cards">
-        <div class="card c1"><i class="a6"></i><b>After the Rain</b><em>Juno Vale</em></div>
-        <div class="card c2"><i class="a1"></i><b>Slow Burn</b><em>The Marlowes</em></div>
-        <div class="card c3"><i class="a3"></i><b>Night Drive</b><em>Aster Lane</em></div>
-        <div class="card c4"><i class="a4"></i><b>Paper Planes Home</b><em>Kite &amp; Co.</em></div>
-        <div class="card c5"><i class="a5"></i><b>Golden Hour Again</b><em>Sol Avery</em></div>
-      </div>
-      <div class="lyric">and the city lights keep time with us</div>
+      <div class="cards" id="demo-cards"></div>
+      <div class="lyric" id="demo-lyric">&#9834; lyrics appear here, in time</div>
       <div class="bar">
         <span class="dot"></span>
         <span class="ctl">
-          <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
-          <svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
-          <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg>
+          <button type="button" id="demo-prev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button type="button" id="demo-play" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="demo-play-icon" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <button type="button" id="demo-next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></button>
         </span>
-        <i class="art a3"></i>
-        <div class="meta">Night Drive<small>Aster Lane</small><div class="prog"></div></div>
+        <i class="art" id="demo-art"></i>
+        <div class="meta"><span id="demo-title">&nbsp;</span><small id="demo-artist">&nbsp;</small><div class="prog" id="demo-prog"></div></div>
       </div>
     </div>
-    <p class="caption">An illustration of Desktop mode. The songs shown are made up; yours come from Spotify.</p>
+    <p class="caption">A live demo. Click any song card, any row in the list, or the player buttons. Covers and titles come from Apple's public catalog; nothing plays sound here.</p>
   </div>
 
   <section id="film" style="padding-bottom:20px"><div class="wrap" style="text-align:center">
@@ -346,6 +365,63 @@
     document.querySelectorAll('[data-tip]').forEach(a => { a.href = TIP_URL; a.target = '_blank'; a.rel = 'noopener'; a.hidden = false; });
     document.querySelector('[data-tip-section]').hidden = false;
   }
+  // ---- live demo: real songs, clickable ----
+  (function(){
+    const SONGS = [
+      { t: "Blinding Lights", a: "The Weeknd", g: "a3" }, { t: "Hotline Bling", a: "Drake", g: "a4" }, { t: "HUMBLE.", a: "Kendrick Lamar", g: "a5" },
+      { t: "Flashing Lights", a: "Kanye West", g: "a1" }, { t: "Timeless", a: "The Weeknd", g: "a6" }
+    ];
+    const rows = document.getElementById('demo-rows'), cards = document.getElementById('demo-cards');
+    const bgA = document.getElementById('demo-bg-a'), bgB = document.getElementById('demo-bg-b');
+    let cur = 0, playing = true, front = bgA;
+    SONGS.forEach((sg, i) => {
+      const r = document.createElement('div'); r.className = 'row'; r.tabIndex = 0; r.setAttribute('role', 'button');
+      r.innerHTML = '<i class="' + sg.g + '"></i><span></span>'; r.lastChild.textContent = sg.t; rows.appendChild(r);
+      const c = document.createElement('div'); c.className = 'card'; c.tabIndex = 0; c.setAttribute('role', 'button');
+      c.innerHTML = '<i class="' + sg.g + '"></i><b></b><em></em>'; c.children[1].textContent = sg.t; c.children[2].textContent = sg.a; cards.appendChild(c);
+      [r, c].forEach(el => { el.addEventListener('click', () => select(i)); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } }); });
+      sg.row = r; sg.card = c;
+    });
+    function paint(el, sg){ if (sg.img) { el.style.backgroundImage = 'url("' + sg.img + '")'; } }
+    function select(i){
+      cur = (i + SONGS.length) % SONGS.length; const n = SONGS.length, sg = SONGS[cur];
+      SONGS.forEach((x, k) => {
+        let pos = k - cur; if (pos > n / 2) pos -= n; if (pos < -n / 2) pos += n;      // wrap so songs sit on both sides
+        x.card.dataset.pos = pos; x.card.setAttribute('aria-label', (pos === 0 ? 'Now playing: ' : 'Play ') + x.t + ' by ' + x.a);
+        x.row.classList.toggle('on', k === cur);
+      });
+      rows.prepend(sg.row); for (let k = 1; k < n; k++) rows.appendChild(SONGS[(cur + k) % n].row);   // list = current, then what's next
+      document.getElementById('demo-title').textContent = sg.t; document.getElementById('demo-artist').textContent = sg.a;
+      const art = document.getElementById('demo-art'); art.className = 'art ' + sg.g; art.style.backgroundImage = sg.img ? 'url("' + sg.img + '")' : '';
+      const back = front === bgA ? bgB : bgA;                                          // crossfade the backdrop to the new cover
+      if (sg.img) { back.style.backgroundImage = 'url("' + sg.img + '")'; back.classList.add('show'); front.classList.remove('show'); front = back; }
+      const prog = document.getElementById('demo-prog'); prog.style.animation = 'none'; prog.offsetWidth; prog.style.animation = '';   // restart the progress bar
+      const ly = document.getElementById('demo-lyric'); ly.style.opacity = 0; setTimeout(() => ly.style.opacity = '', 350);
+    }
+    document.getElementById('demo-prev').addEventListener('click', () => select(cur - 1));
+    document.getElementById('demo-next').addEventListener('click', () => select(cur + 1));
+    document.getElementById('demo-play').addEventListener('click', e => {
+      playing = !playing; document.getElementById('demo-prog').classList.toggle('paused', !playing);
+      document.getElementById('demo-play-icon').setAttribute('d', playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M7 4l13 8-13 8z');
+      e.currentTarget.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    });
+    select(0);
+    // real covers from Apple's public catalog (JSONP, so it works from any site); the coloured tiles stay if it can't be reached
+    SONGS.forEach((sg, i) => {
+      const cb = '__lumoraArt' + i, sc = document.createElement('script');
+      window[cb] = d => {
+        const hit = (d.results || []).find(x => x.artistName && x.artistName.toLowerCase().includes(sg.a.toLowerCase()) && x.trackName && x.trackName.toLowerCase().startsWith(sg.t.toLowerCase())) || null;
+        if (hit && hit.artworkUrl100) {
+          sg.img = hit.artworkUrl100.replace('100x100bb', '600x600bb');
+          paint(sg.card.firstChild, sg); paint(sg.row.firstChild, sg); if (i === cur) select(cur);
+        }
+        delete window[cb]; sc.remove();
+      };
+      sc.src = 'https://itunes.apple.com/search?entity=song&limit=8&term=' + encodeURIComponent(sg.t + ' ' + sg.a) + '&callback=' + cb;
+      sc.onerror = () => sc.remove(); document.head.appendChild(sc);
+    });
+  })();
+
   // a real clock in the illustration
   const c = document.querySelector('.clock b'), d = document.querySelector('.clock small');
   const tick = () => { const n = new Date(); c.textContent = (n.getHours() % 12 || 12) + ':' + String(n.getMinutes()).padStart(2, '0');
