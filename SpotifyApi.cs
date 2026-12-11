@@ -173,6 +173,27 @@ namespace Glowbeat
             }
             return null;
         }
+        /// Jumps straight to a song from the up-next list in one step (no stepping through the songs in between).
+        /// Stays inside the playlist/album being played when the song belongs to it; otherwise plays it followed by the rest of the list.
+        public async Task<string> JumpTo(string uri, System.Collections.Generic.IEnumerable<string> thenUris)
+        {
+            try
+            {
+                var j = await GetJson("me/player");
+                if (j?.TryGetProperty("context", out var c) == true && c.ValueKind == JsonValueKind.Object && c.TryGetProperty("uri", out var cu))
+                {
+                    var ctx = cu.GetString() ?? "";
+                    if (ctx.StartsWith("spotify:playlist:") || ctx.StartsWith("spotify:album:"))
+                    {
+                        var r = await Call(HttpMethod.Put, "me/player/play", JsonSerializer.Serialize(new { context_uri = ctx, offset = new { uri } }));
+                        if (r.IsSuccessStatusCode) return null;
+                    }
+                }
+            }
+            catch { }
+            var list = new System.Collections.Generic.List<string> { uri }; list.AddRange(thenUris.Where(x => !string.IsNullOrEmpty(x) && x != uri).Take(40));
+            return await Play(JsonSerializer.Serialize(new { uris = list }));
+        }
         public Task<string> PlayUri(string uri) => Play(JsonSerializer.Serialize(new { uris = new[] { uri } }));
         public Task<string> PlayContext(string ctx, string startUri = null) => Play(startUri == null
             ? JsonSerializer.Serialize(new { context_uri = ctx })

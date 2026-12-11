@@ -488,6 +488,19 @@ namespace Glowbeat
             for (int i = 0; i < _dots.Children.Count; i++) ((Ellipse)_dots.Children[i]).Fill = W(i == f ? (byte)255 : (byte)70);
         }
 
+        List<string> _queueUris = new(); DateTime _jumpAt;
+        /// Plays a song from the up-next list right away. A second click while the first is still landing is ignored.
+        async Task Jump(string uri)
+        {
+            if (string.IsNullOrEmpty(uri) || (DateTime.UtcNow - _jumpAt).TotalMilliseconds < 900) return;
+            _jumpAt = DateTime.UtcNow;
+            int at = _queueUris.IndexOf(uri);
+            var after = at >= 0 ? _queueUris.Skip(at + 1).ToList() : new List<string>();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            string err = null; try { err = await _sp.JumpTo(uri, after); } catch (Exception ex) { err = ex.Message; }
+            Log($"jump to song {at + 1} in the queue: {(err ?? "ok")} in {sw.ElapsedMilliseconds} ms");
+        }
+
         async void FlowClicked(int i)
         {
             if (i < 0 || i >= _cards.Count) return;
@@ -499,8 +512,7 @@ namespace Glowbeat
             {
                 if (c.Uri == "current") { if (centre) _m.PlayPause(); }
                 else if (!SpotifyOn) { if (centre && !_m.IsAppleMusic) OpenSettings?.Invoke(); }
-                else if (c.Ahead > 0) await _sp.SkipAhead(c.Ahead);                      // an upcoming song: skip to it, keeping the queue
-                else if (c.Uri != null) await _sp.PlayUri(c.Uri);
+                else if (c.Uri != null) await Jump(c.Uri);                                 // an upcoming song: jump straight to it
                 else if (centre && c.Album != null) await _sp.PlayAlbum(c.Album.Name, c.Album.Artist);
             }
             catch { }
@@ -532,6 +544,7 @@ namespace Glowbeat
             _rows.Clear(); _rowActions.Clear(); _listOffset = 0;
             _rows.Add(ListRow(_m.Title, _m.Artist, _m.Art, null, true));
             if (items == null || items.Count == 0) { ShowRows(true); _usingSongs = false; _artistKey = ""; Refresh(); return; }
+            _queueUris = items.Select(x => x.Uri).ToList();
             var seen = new HashSet<string>(); var q = items.Where(x => seen.Add(x.Uri)).Take(10).ToList();
             int Ahead(SpItem it) => items.IndexOf(it) + 1;   // real position in Spotify's queue (duplicates were filtered out of what we show)
             var arts = await Task.WhenAll(q.Select(x => string.IsNullOrEmpty(x.Art) ? Task.FromResult<BitmapSource>(null) : Download(x.Art, 300)));
@@ -540,7 +553,7 @@ namespace Glowbeat
             {
                 var item = q[n];
                 int ahead = Ahead(item);
-                Func<Task> go = async () => { try { await _sp.SkipAhead(ahead); } catch { } };
+                Func<Task> go = () => Jump(item.Uri);
                 _rowActions.Add((item.Name, go));
                 _rows.Add(ListRow(item.Name, item.Sub, arts[n], () => { _ = go(); }, false));
             }
