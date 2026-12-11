@@ -49,7 +49,9 @@ namespace Glowbeat
         public bool DiscordStatus { get; set; } = false;
         public string DiscordAppId { get; set; } = BuildIds.Discord;   // supplied at build time from BuildIds.cs
         public string DiscordButtonUrl { get; set; } = DownloadPage;
-        public const string DownloadPage = "https://github.com/fantabtw/lumora/releases/latest";   // where the "Get Lumora" button on Discord goes
+        /// Where "Support Lumora" goes (Ko-fi, GitHub Sponsors, PayPal...). Empty = the button is hidden.
+        public const string TipPage = "";
+        public const string DownloadPage = "https://lumora.lowbeat.workers.dev";   // where the "Get Lumora" button on Discord goes
         /// Master switch: everything Lumora draws on the desktop is paused (the app window still works).
         public bool AllOff { get; set; } = false;
         public string PanelStyle { get; set; } = "Liquid glass";
@@ -99,7 +101,7 @@ namespace Glowbeat
                     if (st.SettingsVersion < 3 && Math.Abs(st.LyricScale - 1) < .01) st.LyricScale = .7;   // smaller, cleaner default
                     if (st.SettingsVersion < 2) { st.SettingsVersion = 3; }   // new, better default backdrop
                     if (string.IsNullOrWhiteSpace(st.DiscordAppId)) st.DiscordAppId = new Settings().DiscordAppId;
-                    if (string.IsNullOrWhiteSpace(st.DiscordButtonUrl)) st.DiscordButtonUrl = DownloadPage;
+                    if (string.IsNullOrWhiteSpace(st.DiscordButtonUrl) || st.DiscordButtonUrl.Contains("github.com/fantabtw/lumora")) st.DiscordButtonUrl = DownloadPage;   // the website replaced the GitHub page
                     st.SettingsVersion = 8;
                     return st;
                 } }

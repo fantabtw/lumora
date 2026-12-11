@@ -6,6 +6,8 @@
 
 It follows the Spotify desktop app. Press play in Spotify and Lumora picks it up.
 
+**Website:** https://lumora.lowbeat.workers.dev
+
 ## Download
 
 Get **Lumora.exe** from the [latest release](../../releases/latest). It is a single file that installs itself the first time you run it (no admin rights needed).

@@ -188,6 +188,7 @@
         Download for Windows
       </a>
       <a class="btn ghost" href="https://github.com/fantabtw/lumora">View on GitHub</a>
+      <a class="btn ghost tip" data-tip hidden>&#9825; Support Lumora</a>
     </div>
     <p class="fine">One file, about 78 MB. Installs itself, no admin rights needed.</p>
 
@@ -292,6 +293,15 @@
     <details class="glass"><summary>How do I remove it?</summary><p>Run "Uninstall Lumora" from the folder it installed to. It removes the app, its shortcuts and its start-with-Windows entry.</p></details>
   </div></section>
 
+  <section id="support" data-tip-section hidden><div class="wrap">
+    <div class="panel glass glow" style="text-align:center;padding:44px 28px">
+      <div class="kicker">Support</div>
+      <h2>Lumora is free. Tips keep it going.</h2>
+      <p class="sub" style="margin:0 auto 26px">If it makes your desktop better, you can leave a tip. Any amount helps, and there's no pressure: everything works the same either way.</p>
+      <a class="btn" data-tip>&#9825; Leave a tip</a>
+    </div>
+  </div></section>
+
   <div class="wrap">
     <div class="final glass glow">
       <img src="icon.png" alt="">
@@ -316,6 +326,12 @@
     el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
     el.style.setProperty('--my', (e.clientY - r.top) + 'px');
   }));
+  // tips: paste your Ko-fi / GitHub Sponsors / PayPal link here and the buttons and section appear
+  const TIP_URL = "";
+  if (TIP_URL) {
+    document.querySelectorAll('[data-tip]').forEach(a => { a.href = TIP_URL; a.target = '_blank'; a.rel = 'noopener'; a.hidden = false; });
+    document.querySelector('[data-tip-section]').hidden = false;
+  }
   // a real clock in the illustration
   const c = document.querySelector('.clock b'), d = document.querySelector('.clock small');
   const tick = () => { const n = new Date(); c.textContent = (n.getHours() % 12 || 12) + ':' + String(n.getMinutes()).padStart(2, '0');
