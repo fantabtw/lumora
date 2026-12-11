@@ -202,8 +202,8 @@ namespace Glowbeat
 
             // music video matching (lookup only, nothing downloaded, your music untouched)
             OnlineData.MatchOnly = true;
-            foreach (var (t, a, expect) in new[] { ("Blinding Lights", "The Weeknd", true), ("HUMBLE.", "Kendrick Lamar", true), ("God's Plan", "Drake", true), ("SICKO MODE", "Travis Scott", true),
-                                                   ("Sure Of It", "Lil Tecca", false), ("zzqq not a song", "Nobody Real", false) })
+            foreach (var (t, a, expect) in new[] { ("Blinding Lights", "The Weeknd", true), ("Bound 2", "Kanye West", true), ("Hotline Bling", "Drake", true), ("Flashing Lights", "Kanye West", true), ("Timeless (feat Playboi Carti)", "The Weeknd", true),
+                                                   ("Kill4u", "Playboi Carti", false), ("Sure Of It", "Lil Tecca", false), ("zzqq not a song", "Nobody Real", false) })
             {
                 var url = await OnlineData.MusicVideoClip(t, a);
                 bool right = url == null || (OnlineData.LastVideoMatch ?? "").StartsWith(t.Split('(')[0].Trim(), StringComparison.OrdinalIgnoreCase);

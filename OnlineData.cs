@@ -72,29 +72,56 @@ namespace Glowbeat
 
         /// Official music-video preview clip (about 30 s) from Apple's public catalog, saved to a temp file. Null when the song has no video.
         public static string LastVideoMatch; public static bool MatchOnly;   // test hooks: what was matched, and "don't download, just tell me"
+        // every video an artist has, per country catalog, fetched once and remembered for the session
+        static readonly Dictionary<string, List<(string track, string artist, string url)>> VideoLists = new();
+        static readonly string[] Catalogs = { "us", "gb", "ca", "au", "de" };
+        static readonly System.Threading.SemaphoreSlim VideoGate = new(1, 1);
+
+        static async Task<List<(string track, string artist, string url)>> ArtistVideos(string artist, string country)
+        {
+            var key = artist.ToLowerInvariant() + "|" + country;
+            if (VideoLists.TryGetValue(key, out var have)) return have;
+            var list = new List<(string, string, string)>();
+            try
+            {
+                var j = JsonDocument.Parse(await Http.GetStringAsync($"https://itunes.apple.com/search?entity=musicVideo&attribute=artistTerm&limit=200&country={country}&term={Uri.EscapeDataString(artist)}"));
+                foreach (var r in j.RootElement.GetProperty("results").EnumerateArray())
+                    if (r.TryGetProperty("previewUrl", out var pv) && r.TryGetProperty("trackName", out var tn) && r.TryGetProperty("artistName", out var an))
+                        list.Add((tn.GetString(), an.GetString(), pv.GetString()));
+                VideoLists[key] = list;            // only remember real answers: a failed request gets retried next time
+                await Task.Delay(320);             // stay polite to the catalog
+            }
+            catch { }
+            return list;
+        }
+
+        /// Official music-video preview clip (about 30 s) from Apple's public catalog, saved to a temp file. Null when the song has no video.
+        /// Looks through everything the artist has (in several countries' catalogs) and takes the video whose title and artist both match:
+        /// a wrong video is worse than no video.
         public static async Task<string> MusicVideoClip(string title, string artist)
         {
             LastVideoMatch = null;
+            await VideoGate.WaitAsync();
             try
             {
                 string Norm(string x) => Regex.Replace(Regex.Replace(x.ToLowerInvariant(), @"[\(\[].*?[\)\]]", ""), @"[^a-z0-9]", "");
-                var main = artist.Split(',')[0].Trim();
-                var j = JsonDocument.Parse(await Http.GetStringAsync($"https://itunes.apple.com/search?entity=musicVideo&limit=10&term={Uri.EscapeDataString(title + " " + main)}"));
-                foreach (var r in j.RootElement.GetProperty("results").EnumerateArray())
+                var main = artist.Split(',')[0].Trim(); var want = Norm(title); if (want.Length == 0 || main.Length == 0) return null;
+                foreach (var cc in Catalogs)
                 {
-                    if (!r.TryGetProperty("previewUrl", out var pv) || !r.TryGetProperty("trackName", out var tn) || !r.TryGetProperty("artistName", out var an)) continue;
-                    // must really be this song by this artist: a wrong video is worse than no video
-                    if (Norm(tn.GetString()) != Norm(title) || !Norm(an.GetString()).Contains(Norm(main))) continue;
-                    LastVideoMatch = $"{tn.GetString()} / {an.GetString()}";
-                    if (MatchOnly) return pv.GetString();
+                    var vids = await ArtistVideos(main, cc);
+                    var hit = vids.FirstOrDefault(v => Norm(v.track) == want && Norm(v.artist).Contains(Norm(main)));
+                    if (hit.url == null) continue;
+                    LastVideoMatch = $"{hit.track} / {hit.artist} [{cc}]";
+                    if (MatchOnly) return hit.url;
                     var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Lumora"); System.IO.Directory.CreateDirectory(dir);
                     var file = System.IO.Path.Combine(dir, "mv_" + Math.Abs((title + artist).GetHashCode()) + ".m4v");
-                    if (!System.IO.File.Exists(file)) await System.IO.File.WriteAllBytesAsync(file, await Http.GetByteArrayAsync(pv.GetString()));
+                    if (!System.IO.File.Exists(file)) await System.IO.File.WriteAllBytesAsync(file, await Http.GetByteArrayAsync(hit.url));
                     foreach (var old in System.IO.Directory.GetFiles(dir, "mv_*.m4v")) if (old != file) { try { System.IO.File.Delete(old); } catch { } }   // keep only the current clip
                     return file;
                 }
             }
             catch { }
+            finally { VideoGate.Release(); }
             return null;
         }
 
