@@ -414,7 +414,9 @@
     SONGS.forEach((sg, i) => {
       const cb = '__lumoraArt' + i, sc = document.createElement('script');
       window[cb] = d => {
-        const hit = (d.results || []).find(x => x.artistName && x.artistName.toLowerCase().includes(sg.a.toLowerCase()) && x.trackName && x.trackName.toLowerCase().startsWith(sg.t.toLowerCase())) || null;
+        // the exact song only: the title must match exactly, never a remix, instrumental, live or cover version
+        const byArtist = (d.results || []).filter(x => x.artistName && x.artistName.toLowerCase().includes(sg.a.toLowerCase()) && x.trackName && x.previewUrl);
+        const hit = byArtist.find(x => x.trackName.trim().toLowerCase() === sg.t.toLowerCase()) || null;
         if (hit && hit.artworkUrl100) {
           sg.img = hit.artworkUrl100.replace('100x100bb', '600x600bb'); sg.preview = hit.previewUrl || null;
           paint(sg.card.firstChild, sg); paint(sg.row.firstChild, sg); if (i === cur && !playing) select(cur);
