@@ -4,7 +4,7 @@
 
 **Your Spotify, on your desktop.** Lumora is a Windows app that turns your desktop into a live view of the song you're playing: a full-screen cover or music-video backdrop, a big clock, synced lyrics, your up-next list, and 3D song cards in a liquid-glass style.
 
-It follows the Spotify desktop app. Press play in Spotify and Lumora picks it up.
+It follows the Spotify desktop app, and (new, less tested) the Apple Music app for Windows. Press play and Lumora picks it up.
 
 **Website:** https://lumora.lowbeat.workers.dev
 
@@ -57,6 +57,6 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 ## Status
 
-This is an early, personal project. It is tested on one Windows 11 PC. Known gaps: the music-video backdrop only works for songs Apple's catalog has a preview for; Desktop mode uses the main display only; the installer is unsigned.
+This is an early, personal project. It is tested on one Windows 11 PC. Known gaps: Apple Music support covers the song, cover, backdrops, lyrics and basic controls only (no up-next list or song cards) and has not been tested against the real app yet; the music-video backdrop only works for songs Apple's catalog has a preview for; Desktop mode uses the main display only; the installer is unsigned.
 
 Lumora is not affiliated with or endorsed by Spotify, Apple or Discord.

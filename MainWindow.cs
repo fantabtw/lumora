@@ -211,7 +211,7 @@ namespace Glowbeat
         async void Refresh()
         {
             _title.Text = _m.Title.Length > 0 ? _m.Title : "Nothing playing";
-            _artist.Text = _m.Title.Length > 0 ? _m.Artist : "Press play in Spotify";
+            _artist.Text = _m.Title.Length > 0 ? _m.Artist : "Press play in Spotify or Apple Music";
             _albumName.Text = _m.AlbumTitle;
             var s = _m.Source.ToLowerInvariant();
             _src.Text = s.Contains("spotify") ? "● SPOTIFY" : s.Contains("apple") ? "● APPLE MUSIC" : s.Contains("chrome") || s.Contains("edge") || s.Contains("firefox") || s.Contains("opera") ? "● BROWSER" : s.Length > 0 ? "● " + s.Split('!')[0].Split('.')[0].ToUpperInvariant() : "● IDLE";

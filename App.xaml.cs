@@ -48,6 +48,7 @@ namespace Glowbeat
             _audio = new AudioService(); _audio.Start();
             _media = new MediaService();
             _media.Changed += () => Dispatcher.BeginInvoke(() => _player?.Update());
+            _media.PreferredApp = _cfg.MusicApp;
             try { await _media.InitAsync(); } catch { }
             BuildEdges();
             _player = new PlayerWindow(_media, _cfg);
@@ -69,7 +70,7 @@ namespace Glowbeat
                 if (key != _songSeen && _media.Title.Length > 0)
                 {
                     _songSeen = key; _idleIcon = false; _artUrl = null;
-                    if (_cfg.DiscordStatus) { var k2 = key; var t2 = _media.Title; var a2 = _media.Artist; _ = System.Threading.Tasks.Task.Run(async () => { string u = null; try { if (_spotify.Connected) { await System.Threading.Tasks.Task.Delay(900); var st = await _spotify.State(); if (st != null && string.Equals(st.Title, t2, StringComparison.OrdinalIgnoreCase)) u = st.ArtUrl; } } catch { } u ??= await OnlineData.ArtUrl(t2, a2); if (k2 == _songSeen) _artUrl = u; }); }
+                    if (_cfg.DiscordStatus) { var k2 = key; var t2 = _media.Title; var a2 = _media.Artist; _ = System.Threading.Tasks.Task.Run(async () => { string u = null; try { if (_spotify.Connected && _media.IsSpotify) { await System.Threading.Tasks.Task.Delay(900); var st = await _spotify.State(); if (st != null && string.Equals(st.Title, t2, StringComparison.OrdinalIgnoreCase)) u = st.ArtUrl; } } catch { } u ??= await OnlineData.ArtUrl(t2, a2); if (k2 == _songSeen) _artUrl = u; }); }
                     if (_cfg.StartAt15 && _media.Duration.TotalSeconds > 40 && _media.Position.TotalSeconds < 5) _media.Seek(TimeSpan.FromSeconds(15));
                 }
             });
@@ -129,7 +130,7 @@ namespace Glowbeat
             _loop = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
             _loop.Tick += Frame; _loop.Start();
             var fs = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            fs.Tick += (_, __) => { _discord.Update(_cfg.DiscordStatus && !_cfg.AllOff ? _cfg.DiscordAppId : "", _media.Title.Length > 0 ? _media.Title : null, _media.Artist, _media.AlbumTitle, _media.Playing, _media.Position, _media.Duration, _artUrl, _cfg.DiscordButtonUrl); _media.Poll(); _onBattery = WF.SystemInformation.PowerStatus.PowerLineStatus == WF.PowerLineStatus.Offline; UpdateVisibility(); }; fs.Start();
+            fs.Tick += (_, __) => { _discord.Update(_cfg.DiscordStatus && !_cfg.AllOff ? _cfg.DiscordAppId : "", _media.Title.Length > 0 ? _media.Title : null, _media.Artist, _media.AlbumTitle, _media.Playing, _media.Position, _media.Duration, _artUrl, _cfg.DiscordButtonUrl); _media.PreferredApp = _cfg.MusicApp; _media.Recheck(); _media.Poll(); _onBattery = WF.SystemInformation.PowerStatus.PowerLineStatus == WF.PowerLineStatus.Offline; UpdateVisibility(); }; fs.Start();
             _main.SettingsChanged += ApplySettings;
             _main.ConnectRequested += ConnectSpotify;
             Glowbeat.MainWindow.GetAutostart = () => Autostart; Glowbeat.MainWindow.SetAutostart = v => Autostart = v;

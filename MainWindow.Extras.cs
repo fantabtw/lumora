@@ -194,7 +194,7 @@ namespace Glowbeat
         // ---------- shuffle / repeat / like ----------
         async void RefreshState()
         {
-            if (Spotify?.Connected != true) return;
+            if (Spotify?.Connected != true || !_m.IsSpotify) { _state = null; ShowState(); return; }
             try { _state = await Spotify.State(); } catch { _state = null; }
             ShowState();
         }

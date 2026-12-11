@@ -31,6 +31,15 @@ namespace Glowbeat
         TimeSpan _pos; DateTimeOffset _posAt;
 
         public event Action Changed;
+        /// "Auto", "Spotify" or "Apple Music" (from Settings).
+        public string PreferredApp = "Auto";
+        static bool IsSpotifyId(string id) => id.Contains("spotify", StringComparison.OrdinalIgnoreCase);
+        static bool IsAppleId(string id) => id.Contains("AppleMusic", StringComparison.OrdinalIgnoreCase) || id.Contains("AppleInc.AppleMusic", StringComparison.OrdinalIgnoreCase) || id.Contains("iTunes", StringComparison.OrdinalIgnoreCase);
+        public bool IsSpotify => IsSpotifyId(Source);
+        public bool IsAppleMusic => IsAppleId(Source);
+        public string AppName => IsAppleMusic ? "Apple Music" : "Spotify";
+        /// Called once a second: notices when the other music app starts playing.
+        public void Recheck() { try { if (_mgr != null) Attach(); } catch { } }
 
         public TimeSpan Position => Playing ? _pos + (DateTimeOffset.Now - _posAt) : _pos;
 
@@ -44,7 +53,13 @@ namespace Glowbeat
 
         void Attach()
         {
-            var cur = _mgr.GetSessions().FirstOrDefault(x => (x.SourceAppUserModelId ?? "").Contains("spotify", StringComparison.OrdinalIgnoreCase));
+            // Follow Spotify and/or Apple Music (never browsers or video players). In Auto, the one that is playing wins;
+            // if neither is playing, stay with the one we already had so the display doesn't flip around.
+            bool Is(GlobalSystemMediaTransportControlsSession x, string kind) { var id = x.SourceAppUserModelId ?? ""; return kind == "spotify" ? IsSpotifyId(id) : IsAppleId(id); }
+            bool Playing(GlobalSystemMediaTransportControlsSession x) { try { return x.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing; } catch { return false; } }
+            var all = _mgr.GetSessions().Where(x => (PreferredApp != "Apple Music" && Is(x, "spotify")) || (PreferredApp != "Spotify" && Is(x, "apple"))).ToList();
+            var cur = all.FirstOrDefault(Playing) ?? (_s != null && all.Any(x => x.SourceAppUserModelId == _s.SourceAppUserModelId) ? _s : all.FirstOrDefault());
+            if (cur != null && _s != null && cur.SourceAppUserModelId == _s.SourceAppUserModelId) return;
             if (cur == _s) return;
             _s = cur;
             if (_s != null)
@@ -83,6 +98,12 @@ namespace Glowbeat
                 if (_s == null) { Title = Artist = AlbumTitle = ""; Art = null; ArtBlur = null; Playing = false; Changed?.Invoke(); return; }
                 var m = await _s.TryGetMediaPropertiesAsync();
                 Title = m?.Title ?? ""; Artist = m?.Artist ?? ""; AlbumTitle = m?.AlbumTitle ?? "";
+                // Apple Music on Windows reports the artist as "Artist — Album": split it back apart
+                if (IsAppleId(_s.SourceAppUserModelId ?? ""))
+                {
+                    var parts = Artist.Split(new[] { " \u2014 ", " \u2013 " }, 2, StringSplitOptions.None);
+                    if (parts.Length == 2) { Artist = parts[0].Trim(); if (AlbumTitle.Length == 0) AlbumTitle = parts[1].Trim(); }
+                }
                 Art = null; ArtBlur = null;
                 if (m?.Thumbnail != null)
                 {

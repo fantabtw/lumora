@@ -49,7 +49,7 @@ namespace Glowbeat
         readonly ImageBrush _barArtBrush = new() { Stretch = Stretch.UniformToFill };
         readonly Border _progBg = new() { Height = 3, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Color.FromArgb(50, 255, 255, 255)), Cursor = Cursors.Hand };
         readonly Border _prog = new() { Height = 3, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.White };
-        TextBlock _playGlyph, _likeGlyph, _repeatGlyph; FrameworkElement _clock;
+        TextBlock _playGlyph, _likeGlyph, _repeatGlyph; FrameworkElement _clock; Border _srcDot;
         readonly TextBlock _listHead = new(), _listSub = new();
         List<Album> _albums = new(), _cached; string _artistKey = "", _songKey = ""; int _lastSec = -1;
         SpotifyApi.PlayerState _state; Color _a = Color.FromRgb(255, 170, 90);
@@ -82,6 +82,8 @@ namespace Glowbeat
         }
         readonly Rectangle[] _edges = new Rectangle[4]; readonly GradientStop[][] _edgeStops = new GradientStop[4][];
 
+        /// Queue, song cards, likes and "play this" come from Spotify's login, so they only apply while Spotify is the app playing.
+        bool SpotifyOn => _sp?.Connected == true && _m.IsSpotify;
         static SolidColorBrush W(byte a) => new(Color.FromArgb(a, 255, 255, 255));
 
         public DesktopWindow(MediaService m, Settings cfg, SpotifyApi sp)
@@ -238,7 +240,7 @@ namespace Glowbeat
             var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var src = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(Color.FromRgb(30, 215, 96)), Margin = new Thickness(2, 0, 8, 0), ToolTip = "Listening to Spotify",
                 Child = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-            left.Children.Add(src);
+            _srcDot = src; left.Children.Add(src);
             left.Children.Add(IconBtn("", 16, () => _m.Prev()));
             left.Children.Add(IconBtn("", 19, () => _m.PlayPause(), out _playGlyph, 44));
             left.Children.Add(IconBtn("", 16, () => _m.Next()));
@@ -271,7 +273,8 @@ namespace Glowbeat
             LoadMusicVideo();
             _playGlyph.Text = _m.Playing ? "" : "";
             _barTitle.Text = _m.Title.Length > 0 ? _m.Title : "Nothing playing";
-            _barSub.Text = _m.Title.Length > 0 ? (_m.AlbumTitle.Length > 0 ? $"{_m.Artist} — {_m.AlbumTitle}" : _m.Artist) : "Press play in Spotify";
+            _barSub.Text = _m.Title.Length > 0 ? (_m.AlbumTitle.Length > 0 ? $"{_m.Artist} — {_m.AlbumTitle}" : _m.Artist) : "Press play in Spotify or Apple Music";
+            if (_srcDot != null) { _srcDot.Background = new SolidColorBrush(_m.IsAppleMusic ? Color.FromRgb(250, 45, 72) : Color.FromRgb(30, 215, 96)); _srcDot.ToolTip = "Listening to " + _m.AppName; }
             _barArtBrush.ImageSource = _m.Art; _wash.Source = _m.ArtBlur; _aurora.SetArt(_m.ArtBlur);
             _a = _cfg.UseAlbumColors ? _m.ColorA : (Color)ColorConverter.ConvertFromString(_cfg.CustomColorA);
             var warm = Color.FromRgb((byte)(_a.R / 2 + 127), (byte)(_a.G / 2 + 110), (byte)(_a.B / 2 + 90));
@@ -311,7 +314,7 @@ namespace Glowbeat
             if (songOnly == _sharpKey && _sharpCover != null) { pic = _sharpCover; goto styled; }   // same song, only the styling changed: no re-download
             try
             {   // Spotify's own 640px cover for exactly this track (never a guess from a search)
-                if (_sp?.Connected == true)
+                if (SpotifyOn)
                 {
                     await Task.Delay(700);   // let Spotify's "now playing" catch up with the song change
                     var st = await _sp.State();
@@ -495,7 +498,7 @@ namespace Glowbeat
             try
             {
                 if (c.Uri == "current") { if (centre) _m.PlayPause(); }
-                else if (_sp?.Connected != true) { if (centre) OpenSettings?.Invoke(); }
+                else if (!SpotifyOn) { if (centre && !_m.IsAppleMusic) OpenSettings?.Invoke(); }
                 else if (c.Ahead > 0) await _sp.SkipAhead(c.Ahead);                      // an upcoming song: skip to it, keeping the queue
                 else if (c.Uri != null) await _sp.PlayUri(c.Uri);
                 else if (centre && c.Album != null) await _sp.PlayAlbum(c.Album.Name, c.Album.Artist);
@@ -510,7 +513,7 @@ namespace Glowbeat
             List<SpItem> items = null;
             try
             {
-                if (_sp?.Connected == true)
+                if (SpotifyOn)
                 {
                     // Spotify's queue lags a song change by a moment: asked too early it is empty, or still the OLD queue
                     // (which starts with the song that is now playing and makes every row off by one). Wait, check, re-ask.
@@ -524,7 +527,8 @@ namespace Glowbeat
             catch { }
             if (key != _songKey) return;
             Log($"queue: {(items == null ? "not connected" : items.Count + " songs")}");
-            _listHead.Text = "Continue Playing"; _listSub.Text = items != null ? "Up next on Spotify" : "Connect Spotify in Settings to see what's next";
+            _listHead.Text = _m.IsAppleMusic ? "Now Playing" : "Continue Playing";
+            _listSub.Text = items != null ? "Up next on Spotify" : _m.IsAppleMusic ? "Playing from Apple Music" : "Connect Spotify in Settings to see what's next";
             _rows.Clear(); _rowActions.Clear(); _listOffset = 0;
             _rows.Add(ListRow(_m.Title, _m.Artist, _m.Art, null, true));
             if (items == null || items.Count == 0) { ShowRows(true); _usingSongs = false; _artistKey = ""; Refresh(); return; }
@@ -612,7 +616,7 @@ namespace Glowbeat
 
         async void LoadState()
         {
-            if (_sp?.Connected != true) return;
+            if (!SpotifyOn) return;
             try { _state = await _sp.State(); } catch { _state = null; }
             ShowState();
         }
@@ -623,12 +627,12 @@ namespace Glowbeat
         }
         async void ToggleLike()
         {
-            if (_sp?.Connected != true || _state?.TrackId == null) { OpenSettings?.Invoke(); return; }
+            if (!SpotifyOn || _state?.TrackId == null) { OpenSettings?.Invoke(); return; }
             bool like = !_state.Liked; if (await _sp.SetLiked(_state.TrackId, like) == null) { _state = _state with { Liked = like }; ShowState(); }
         }
         async void CycleRepeat()
         {
-            if (_sp?.Connected != true) { OpenSettings?.Invoke(); return; }
+            if (!SpotifyOn) { OpenSettings?.Invoke(); return; }
             var next = (_state?.Repeat ?? "off") switch { "off" => "context", "context" => "track", _ => "off" };
             if (await _sp.SetRepeat(next) == null) { _state = (_state ?? new SpotifyApi.PlayerState(null, false, "off", false)) with { Repeat = next }; ShowState(); }
         }

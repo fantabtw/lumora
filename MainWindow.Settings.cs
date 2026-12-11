@@ -126,6 +126,11 @@ namespace Glowbeat
             // master switch
             Toggle("Turn everything off", "Pauses the desktop view, lyrics, wallpaper, edge light, glass player and Discord status in one go. Your other settings are kept for when you turn it back on.", () => _cfg.AllOff, v => _cfg.AllOff = v);
 
+            // which app to follow
+            Section("Music app");
+            Choice("Follow", new[] { "Auto", "Spotify", "Apple Music" }, () => _cfg.MusicApp, v => _cfg.MusicApp = v,
+                "Auto follows whichever of the two is playing. Apple Music gets the song, cover, backgrounds, lyrics and play / pause / skip; the up-next list, song cards and likes need Spotify.");
+
             // Spotify
             Section("Spotify");
             string status = Spotify?.Connected != true ? "Not connected. Needed to play covers/search results, like, shuffle, repeat, queue and playlists."
