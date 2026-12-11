@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace Glowbeat
+{
+    public record Album(string Name, string Artist, string ArtUrl, string Year);
+    public record Track(string Name, string Artist, string Album, string ArtUrl);
+    public record LyricLine(TimeSpan At, string Text);
+
+    /// Public, key-less catalogs: Apple's iTunes Search (albums/search) and LRCLIB (synced lyrics).
+    public static class OnlineData
+    {
+        static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+        static OnlineData() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("Lumora/1.0"); }
+        static string Big(string u) => u?.Replace("100x100bb", "600x600bb") ?? "";
+
+        public static async Task<List<Album>> ArtistAlbums(string artist)
+        {
+            var list = new List<Album>();
+            if (string.IsNullOrWhiteSpace(artist)) return list;
+            try
+            {
+                var main = artist.Split(new[] { ",", " & ", " feat", " x " }, StringSplitOptions.None)[0].Trim();
+                var j = JsonDocument.Parse(await Http.GetStringAsync($"https://itunes.apple.com/search?entity=album&limit=40&term={Uri.EscapeDataString(main)}"));
+                foreach (var r in j.RootElement.GetProperty("results").EnumerateArray())
+                {
+                    var an = r.GetProperty("artistName").GetString();
+                    if (!an.Contains(main, StringComparison.OrdinalIgnoreCase)) continue;
+                    var n = r.GetProperty("collectionName").GetString();
+                    if (list.Any(a => a.Name == n)) continue;
+                    var y = r.TryGetProperty("releaseDate", out var d) ? d.GetString()[..4] : "";
+                    list.Add(new Album(n, an, Big(r.GetProperty("artworkUrl100").GetString()), y));
+                }
+            }
+            catch { }
+            return list.OrderByDescending(a => a.Year).Take(18).ToList();
+        }
+
+        /// Public cover URL for a song (Discord needs a web address, not a local picture).
+        public static async Task<string> ArtUrl(string title, string artist)
+        {
+            var r = await Search(title + " " + artist);
+            return r.FirstOrDefault(t => t.Artist.Contains(artist.Split(',')[0], StringComparison.OrdinalIgnoreCase))?.ArtUrl ?? r.FirstOrDefault()?.ArtUrl;
+        }
+
+        /// A 2000px copy of an album's cover from Apple's catalog. Only returned when album AND artist match exactly,
+        /// so the desktop never shows the wrong artwork. Null = no confident match (caller keeps its own cover).
+        public static async Task<string> HiResCover(string album, string artist)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(album) || string.IsNullOrWhiteSpace(artist)) return null;
+                string Norm(string x) => Regex.Replace(x.ToLowerInvariant(), @"[^a-z0-9]", "");
+                var main = artist.Split(',')[0].Trim();
+                var j = JsonDocument.Parse(await Http.GetStringAsync($"https://itunes.apple.com/search?entity=album&limit=12&term={Uri.EscapeDataString(album + " " + main)}"));
+                foreach (var r in j.RootElement.GetProperty("results").EnumerateArray())
+                {
+                    if (!r.TryGetProperty("collectionName", out var cn) || !r.TryGetProperty("artistName", out var an) || !r.TryGetProperty("artworkUrl100", out var art)) continue;
+                    if (Norm(cn.GetString()) != Norm(album) || !Norm(an.GetString()).Contains(Norm(main))) continue;
+                    return art.GetString().Replace("100x100bb", "2000x2000bb");
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        /// Official music-video preview clip (about 30 s) from Apple's public catalog, saved to a temp file. Null when the song has no video.
+        public static string LastVideoMatch; public static bool MatchOnly;   // test hooks: what was matched, and "don't download, just tell me"
+        public static async Task<string> MusicVideoClip(string title, string artist)
+        {
+            LastVideoMatch = null;
+            try
+            {
+                string Norm(string x) => Regex.Replace(Regex.Replace(x.ToLowerInvariant(), @"[\(\[].*?[\)\]]", ""), @"[^a-z0-9]", "");
+                var main = artist.Split(',')[0].Trim();
+                var j = JsonDocument.Parse(await Http.GetStringAsync($"https://itunes.apple.com/search?entity=musicVideo&limit=10&term={Uri.EscapeDataString(title + " " + main)}"));
+                foreach (var r in j.RootElement.GetProperty("results").EnumerateArray())
+                {
+                    if (!r.TryGetProperty("previewUrl", out var pv) || !r.TryGetProperty("trackName", out var tn) || !r.TryGetProperty("artistName", out var an)) continue;
+                    // must really be this song by this artist: a wrong video is worse than no video
+                    if (Norm(tn.GetString()) != Norm(title) || !Norm(an.GetString()).Contains(Norm(main))) continue;
+                    LastVideoMatch = $"{tn.GetString()} / {an.GetString()}";
+                    if (MatchOnly) return pv.GetString();
+                    var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Lumora"); System.IO.Directory.CreateDirectory(dir);
+                    var file = System.IO.Path.Combine(dir, "mv_" + Math.Abs((title + artist).GetHashCode()) + ".m4v");
+                    if (!System.IO.File.Exists(file)) await System.IO.File.WriteAllBytesAsync(file, await Http.GetByteArrayAsync(pv.GetString()));
+                    foreach (var old in System.IO.Directory.GetFiles(dir, "mv_*.m4v")) if (old != file) { try { System.IO.File.Delete(old); } catch { } }   // keep only the current clip
+                    return file;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        public static async Task<List<Track>> Search(string q)
+        {
+            var list = new List<Track>();
+            try
+            {
+                var j = JsonDocument.Parse(await Http.GetStringAsync($"https://itunes.apple.com/search?entity=song&limit=25&term={Uri.EscapeDataString(q)}"));
+                foreach (var r in j.RootElement.GetProperty("results").EnumerateArray())
+                    list.Add(new Track(r.GetProperty("trackName").GetString(), r.GetProperty("artistName").GetString(),
+                        r.TryGetProperty("collectionName", out var c) ? c.GetString() : "", Big(r.GetProperty("artworkUrl100").GetString())));
+            }
+            catch { }
+            return list;
+        }
+
+        public static async Task<List<LyricLine>> Lyrics(string title, string artist, double seconds)
+        {
+            try
+            {
+                var t = Regex.Replace(title, @"\s*[\(\[].*?(remaster|feat|with|version|edit|live).*?[\)\]]", "", RegexOptions.IgnoreCase).Trim();
+                var url = $"https://lrclib.net/api/search?track_name={Uri.EscapeDataString(t)}&artist_name={Uri.EscapeDataString(artist)}";
+                var j = JsonDocument.Parse(await Http.GetStringAsync(url));
+                var best = j.RootElement.EnumerateArray()
+                    .Where(e => e.TryGetProperty("syncedLyrics", out var s) && s.ValueKind == JsonValueKind.String)
+                    .OrderBy(e => seconds > 0 && e.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? Math.Abs(d.GetDouble() - seconds) : 0)
+                    .FirstOrDefault();
+                if (best.ValueKind == JsonValueKind.Undefined) return new();
+                return Parse(best.GetProperty("syncedLyrics").GetString());
+            }
+            catch { return new(); }
+        }
+
+        static List<LyricLine> Parse(string lrc)
+        {
+            var res = new List<LyricLine>();
+            foreach (var line in lrc.Split('\n'))
+            {
+                var m = Regex.Match(line, @"^\[(\d+):(\d+(?:\.\d+)?)\](.*)");
+                if (!m.Success) continue;
+                var at = TimeSpan.FromMinutes(int.Parse(m.Groups[1].Value)) + TimeSpan.FromSeconds(double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+                var text = m.Groups[3].Value.Trim();
+                res.Add(new LyricLine(at, text.Length == 0 ? "♪" : text));
+            }
+            return res;
+        }
+    }
+}
