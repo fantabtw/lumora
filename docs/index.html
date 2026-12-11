@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumora: your music, on your desktop</title>
+<meta name="description" content="Lumora turns your Windows desktop into a live view of the song you're playing on Spotify: cover and music-video backdrops, synced lyrics, song cards and a liquid-glass player. Free.">
+<meta property="og:title" content="Lumora: your music, on your desktop">
+<meta property="og:description" content="A free Windows companion for Spotify. Live backdrops, synced lyrics, song cards and a liquid-glass player.">
+<meta property="og:image" content="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root{
+    --bg:#07070b; --ink:#fff; --soft:#b9b9c8; --dim:#8a8a9c; --line:rgba(255,255,255,.1);
+    --pink:#ff4fd8; --blue:#4fc3ff; --violet:#8a7bff;
+    --glass:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 35%,rgba(20,22,32,.2) 70%,rgba(255,255,255,.1));
+    --rim:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 30%,rgba(255,255,255,.08) 70%,rgba(255,255,255,.45));
+    --font:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  img{max-width:100%;display:block}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  /* drifting colour behind everything */
+  .aurora{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+  .aurora i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(90px);opacity:.34;animation:drift 26s ease-in-out infinite alternate}
+  .aurora i:nth-child(1){background:var(--pink);left:-22vmax;top:-18vmax}
+  .aurora i:nth-child(2){background:var(--blue);right:-26vmax;top:8vmax;animation-duration:32s;animation-delay:-8s}
+  .aurora i:nth-child(3){background:var(--violet);left:18vmax;bottom:-44vmax;opacity:.22;animation-duration:38s;animation-delay:-14s}
+  @keyframes drift{to{transform:translate(7vmax,5vmax) scale(1.12)}}
+  .aurora::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%,transparent 0,rgba(7,7,11,.72) 62%,var(--bg) 100%)}
+
+  /* glass surfaces */
+  .glass{position:relative;background:var(--glass);border-radius:24px;backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4)}
+  .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;background:var(--rim);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+  /* light that follows the cursor */
+  .glow{--mx:50%;--my:50%}
+  .glow::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+    background:radial-gradient(340px circle at var(--mx) var(--my),rgba(255,255,255,.16),transparent 60%)}
+  .glow:hover::after{opacity:1}
+
+  /* nav */
+  header{position:sticky;top:14px;z-index:20;margin-top:14px}
+  nav{display:flex;align-items:center;gap:6px;padding:10px 12px 10px 16px;border-radius:999px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none;margin-right:auto}
+  .brand img{width:28px;height:28px}
+  nav a.link{padding:8px 13px;border-radius:999px;text-decoration:none;color:var(--soft);font-size:14.5px;font-weight:600}
+  nav a.link:hover{color:#fff;background:rgba(255,255,255,.08)}
+  .btn{display:inline-flex;align-items:center;gap:9px;padding:13px 26px;border-radius:999px;font-weight:700;text-decoration:none;font-size:16px;
+    background:linear-gradient(90deg,var(--pink),var(--violet));color:#fff;box-shadow:0 10px 34px rgba(255,79,216,.32);transition:transform .15s,box-shadow .15s}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 14px 44px rgba(255,79,216,.45)}
+  .btn.small{padding:9px 18px;font-size:14.5px;box-shadow:none}
+  .btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line)}
+  .btn.ghost:hover{background:rgba(255,255,255,.14)}
+  .btn svg{width:18px;height:18px}
+
+  /* hero */
+  .hero{text-align:center;padding:84px 0 34px}
+  .tag{display:inline-block;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--soft);border:1px solid var(--line);background:rgba(255,255,255,.05)}
+  h1{font-size:clamp(40px,7.4vw,84px);line-height:1.02;letter-spacing:-.035em;margin:20px 0 16px;font-weight:800;text-wrap:balance}
+  h1 span{background:linear-gradient(90deg,var(--pink),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{font-size:clamp(17px,2.1vw,21px);color:var(--soft);max-width:660px;margin:0 auto 30px;text-wrap:pretty}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .fine{margin-top:14px;color:var(--dim);font-size:13.5px}
+
+  /* product mock: a drawing of desktop mode, built from the same pieces as the app */
+  .stage{margin:54px auto 0;max-width:1040px;aspect-ratio:16/9;border-radius:26px;overflow:hidden;position:relative;
+    background:radial-gradient(90% 80% at 62% 38%,#5a2a6a 0,#22163a 42%,#0b0b14 100%);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px var(--line)}
+  .stage .wash{position:absolute;inset:-10%;background:
+    radial-gradient(38% 46% at 24% 30%,rgba(255,79,216,.55),transparent 70%),
+    radial-gradient(42% 50% at 78% 66%,rgba(79,195,255,.5),transparent 70%),
+    radial-gradient(30% 36% at 56% 18%,rgba(255,190,90,.35),transparent 70%);filter:blur(30px);animation:breathe 14s ease-in-out infinite alternate}
+  @keyframes breathe{to{transform:scale(1.08) rotate(2deg)}}
+  .stage .shade{position:absolute;inset:0;background:radial-gradient(100% 90% at 50% 40%,rgba(0,0,0,.12),rgba(0,0,0,.6))}
+  .clock{position:absolute;left:0;right:0;top:5.5%;text-align:center}
+  .clock small{display:block;font-weight:700;font-size:clamp(9px,1.5vw,16px);color:#ffd9a8}
+  .clock b{display:block;font-weight:300;font-family:"Bahnschrift","Segoe UI Light",var(--font);font-stretch:condensed;font-size:clamp(46px,15vw,170px);line-height:.92;letter-spacing:-.02em;color:#ffe2bd;text-shadow:0 6px 40px rgba(0,0,0,.5)}
+  .list{position:absolute;left:11%;top:40%;width:19%;transform:perspective(900px) rotateY(20deg);transform-origin:left center}
+  .list h4{margin:0;font-size:clamp(8px,1.45vw,17px)}
+  .list p{margin:0 0 6%;font-size:clamp(6px,.9vw,11px);color:var(--soft)}
+  .row{display:flex;align-items:center;gap:7%;padding:4% 5%;border-radius:12px;font-size:clamp(6px,1vw,12.5px);color:#e6e6f0}
+  .row i{flex:none;width:17%;aspect-ratio:1;border-radius:22%}
+  .row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row.on{background:var(--glass);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);color:#ffd9a8;font-weight:700}
+  .cards{position:absolute;left:50%;top:41%;width:46%;height:36%;transform:translateX(-36%);perspective:1200px}
+  .card{position:absolute;top:0;width:25%;height:100%;border-radius:11%/8%;padding:1.6%;background:var(--glass);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34),0 14px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:4%;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .card i{display:block;width:100%;aspect-ratio:1;border-radius:13%}
+  .card b{font-size:clamp(6px,1.05vw,13px);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card em{font-style:normal;font-size:clamp(5px,.8vw,10px);color:var(--soft);text-align:center;margin-top:-4%}
+  .c1{left:0;transform:rotateY(34deg) translateZ(-90px)} .c2{left:17%;transform:rotateY(30deg) translateZ(-40px)}
+  .c3{left:37.5%;transform:translateZ(40px) scale(1.06);z-index:3}
+  .c4{left:58%;transform:rotateY(-30deg) translateZ(-40px)} .c5{left:75%;transform:rotateY(-34deg) translateZ(-90px)}
+  .cards:hover .c3{transform:translateZ(70px) scale(1.1)}
+  .a1{background:linear-gradient(140deg,#ff9a5a,#c2185b)} .a2{background:linear-gradient(140deg,#1d2b64,#f8cdda)} .a3{background:linear-gradient(140deg,#ff4fd8,#4fc3ff)}
+  .a4{background:linear-gradient(140deg,#0f9b8e,#1a2a6c)} .a5{background:linear-gradient(140deg,#f7971e,#ffd200)} .a6{background:linear-gradient(140deg,#8a7bff,#22163a)}
+  .bar{position:absolute;left:50%;bottom:9%;width:46%;height:8.4%;transform:translateX(-36%);border-radius:999px;background:var(--glass);box-shadow:inset 0 0 0 1px rgba(255,255,255,.36),0 12px 36px rgba(0,0,0,.4);display:flex;align-items:center;gap:3%;padding:0 3%}
+  .bar .dot{flex:none;height:46%;aspect-ratio:1;border-radius:50%;background:#1ed760}
+  .bar .ctl{display:flex;gap:9px;align-items:center;color:#fff}
+  .bar svg{height:clamp(8px,1.5vw,18px);width:auto;fill:#fff}
+  .bar .art{flex:none;height:64%;aspect-ratio:1;border-radius:22%}
+  .bar .meta{flex:1;min-width:0;font-size:clamp(6px,1.05vw,13px);font-weight:700}
+  .bar .meta small{display:block;font-weight:400;color:var(--soft);font-size:.82em}
+  .bar .prog{height:2px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:4%}
+  .bar .prog::after{content:"";display:block;height:100%;width:38%;border-radius:2px;background:linear-gradient(90deg,var(--pink),var(--blue));animation:play 22s linear infinite}
+  @keyframes play{from{width:4%}to{width:100%}}
+  .lyric{position:absolute;right:5%;top:30%;width:24%;text-align:center;font-weight:800;font-size:clamp(8px,1.7vw,21px);text-shadow:0 2px 18px rgba(0,0,0,.7);animation:rise 5s ease-in-out infinite}
+  @keyframes rise{0%{opacity:0;transform:translateY(14px);filter:blur(6px)}14%,82%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-14px);filter:blur(6px)}}
+  .caption{text-align:center;color:var(--dim);font-size:13.5px;margin-top:14px}
+
+  section{padding:86px 0}
+  h2{font-size:clamp(30px,4.6vw,50px);letter-spacing:-.03em;line-height:1.08;margin:0 0 12px;font-weight:800;text-wrap:balance}
+  .kicker{color:var(--pink);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
+  .sub{color:var(--soft);font-size:18px;max-width:640px;margin:0 0 38px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .feat{padding:26px 24px}
+  .feat h3{margin:14px 0 6px;font-size:20px;letter-spacing:-.01em}
+  .feat p{margin:0;color:var(--soft);font-size:15.5px}
+  .ico{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(255,79,216,.3),rgba(79,195,255,.3));box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+  .ico svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .panel{padding:30px 28px}
+  .panel h3{margin:0 0 8px;font-size:22px}
+  .panel ul{margin:14px 0 0;padding:0;list-style:none;color:var(--soft)}
+  .panel li{padding:7px 0 7px 28px;position:relative}
+  .panel li::before{content:"";position:absolute;left:4px;top:15px;width:9px;height:9px;border-radius:50%;background:linear-gradient(90deg,var(--pink),var(--blue))}
+  .pill{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--soft);margin-bottom:12px}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+  .step{padding:28px 24px;counter-increment:s}
+  .step::after{content:counter(s);position:absolute;right:20px;top:8px;font-size:64px;font-weight:800;line-height:1;color:rgba(255,255,255,.08)}
+  .step h3{margin:0 0 6px;font-size:20px}
+  .step p{margin:0;color:var(--soft);font-size:15.5px}
+
+  .shot{border-radius:22px;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 1px var(--line)}
+  .split{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .chips span{padding:7px 13px;border-radius:999px;font-size:14px;font-weight:600;background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--soft)}
+
+  details{padding:0 24px;margin-bottom:10px}
+  summary{cursor:pointer;list-style:none;padding:20px 30px 20px 0;font-weight:700;font-size:17.5px;position:relative}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";position:absolute;right:0;top:14px;font-size:26px;font-weight:300;color:var(--soft);transition:transform .2s}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p{margin:0 0 20px;color:var(--soft);max-width:760px}
+
+  .final{text-align:center;padding:64px 24px;margin:20px 0 60px}
+  .final img{width:72px;margin:0 auto 18px;filter:drop-shadow(0 0 30px rgba(255,79,216,.6))}
+  footer{border-top:1px solid var(--line);padding:28px 0 50px;color:var(--dim);font-size:13.5px}
+  footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+  footer a{text-decoration:none;color:var(--soft)} footer a:hover{color:#fff}
+  footer p{margin:0;flex:1 1 320px}
+
+  @media (max-width:880px){
+    .grid,.steps{grid-template-columns:1fr 1fr} .two,.split{grid-template-columns:1fr}
+    nav a.link{display:none} .hero{padding-top:80px} section{padding:62px 0}
+  }
+  @media (max-width:560px){ .grid,.steps{grid-template-columns:1fr} .wrap{padding:0 16px} .stage{border-radius:16px} }
+  @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} html{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+
+<header class="wrap">
+  <nav class="glass">
+    <a class="brand" href="#top"><img src="icon.png" alt="">Lumora</a>
+    <a class="link" href="#features">Features</a>
+    <a class="link" href="#spotify">Works with Spotify</a>
+    <a class="link" href="#setup">Setup</a>
+    <a class="link" href="#faq">FAQ</a>
+    <a class="btn small" href="https://github.com/fantabtw/lumora/releases/latest/download/Lumora.exe">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <span class="tag">Free &middot; Windows 10 &amp; 11 &middot; Open source</span>
+    <h1>Your music,<br><span>on your desktop.</span></h1>
+    <p class="lede">Lumora turns your desktop into a live view of the song you're playing on Spotify: the cover or music video as your backdrop, lyrics in time, and what's up next, all in liquid glass.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/fantabtw/lumora/releases/latest/download/Lumora.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn ghost" href="https://github.com/fantabtw/lumora">View on GitHub</a>
+    </div>
+    <p class="fine">One file, about 78 MB. Installs itself, no admin rights needed.</p>
+
+    <div class="stage" aria-label="Illustration of Lumora's desktop mode: a large clock, an up-next list, song cards and a player bar over a colourful backdrop">
+      <div class="wash"></div><div class="shade"></div>
+      <div class="clock"><small>Fri Dec 11</small><b>9:41</b></div>
+      <div class="list">
+        <h4>Continue Playing</h4><p>Up next on Spotify</p>
+        <div class="row on"><i class="a3"></i><span>Night Drive</span></div>
+        <div class="row"><i class="a4"></i><span>Paper Planes Home</span></div>
+        <div class="row"><i class="a5"></i><span>Golden Hour Again</span></div>
+        <div class="row"><i class="a1"></i><span>Slow Burn</span></div>
+        <div class="row"><i class="a6"></i><span>After the Rain</span></div>
+      </div>
+      <div class="cards">
+        <div class="card c1"><i class="a6"></i><b>After the Rain</b><em>Juno Vale</em></div>
+        <div class="card c2"><i class="a1"></i><b>Slow Burn</b><em>The Marlowes</em></div>
+        <div class="card c3"><i class="a3"></i><b>Night Drive</b><em>Aster Lane</em></div>
+        <div class="card c4"><i class="a4"></i><b>Paper Planes Home</b><em>Kite &amp; Co.</em></div>
+        <div class="card c5"><i class="a5"></i><b>Golden Hour Again</b><em>Sol Avery</em></div>
+      </div>
+      <div class="lyric">and the city lights keep time with us</div>
+      <div class="bar">
+        <span class="dot"></span>
+        <span class="ctl">
+          <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg>
+        </span>
+        <i class="art a3"></i>
+        <div class="meta">Night Drive<small>Aster Lane</small><div class="prog"></div></div>
+      </div>
+    </div>
+    <p class="caption">An illustration of Desktop mode. The songs shown are made up; yours come from Spotify.</p>
+  </div>
+
+  <section id="features"><div class="wrap">
+    <div class="kicker">Features</div>
+    <h2>Everything follows the song.</h2>
+    <p class="sub">Press play in Spotify and Lumora picks it up. Nothing to configure first.</p>
+    <div class="grid">
+      <article class="feat glass glow"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h3>Desktop mode</h3><p>A clock, your up-next list, 3D song cards and a player bar sit on your desktop, behind your other windows. Click a card to jump to that song.</p></article>
+      <article class="feat glass glow"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
+        <h3>Living backdrops</h3><p>The playing song's cover fills the screen and drifts slowly. When a music-video preview exists, it loops silently instead. Or use your own picture or video.</p></article>
+      <article class="feat glass glow"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h14"/></svg></div>
+        <h3>Synced lyrics</h3><p>Lyrics appear line by line in time with the song, in eight styles. Drag them anywhere on the desktop and scroll to resize.</p></article>
+      <article class="feat glass glow"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div>
+        <h3>Liquid glass</h3><p>See-through panels with a bright rim and a light that follows your cursor. Switch to frosted, solid or clear, and tint them any colour.</p></article>
+      <article class="feat glass glow"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div>
+        <h3>Edge light</h3><p>An optional glow around your screen in the cover's colours, moving with the beat. Ten styles, and it steps aside for full-screen apps.</p></article>
+      <article class="feat glass glow"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+        <h3>Yours to change</h3><p>Every feature has its own switch, the settings are searchable, and one master switch turns everything off.</p></article>
+    </div>
+  </div></section>
+
+  <section id="spotify"><div class="wrap">
+    <div class="kicker">Works with Spotify</div>
+    <h2>Just press play. Log in for more.</h2>
+    <p class="sub">Lumora follows the Spotify desktop app. Most of it works with no login at all.</p>
+    <div class="two">
+      <div class="panel glass glow"><span class="pill">No login needed</span><h3>Straight away</h3>
+        <ul><li>The current song, artist and cover</li><li>Cover and music-video backdrops</li><li>Synced lyrics on your desktop</li><li>Play, pause, skip and seek</li></ul></div>
+      <div class="panel glass glow"><span class="pill">One-click Spotify login</span><h3>With your account</h3>
+        <ul><li>The Continue Playing list and song cards</li><li>Click any song to play it, search and play</li><li>Like, shuffle and repeat</li><li>Your queue and playlists in the app window</li></ul></div>
+    </div>
+    <p class="fine" style="margin-top:18px;max-width:820px">Starting or skipping to songs from another app needs Spotify Premium; that's Spotify's rule. The built-in login is limited by Spotify to a small number of approved accounts for now. If it's refused, the app shows how to use your own free Spotify developer app instead.</p>
+  </div></section>
+
+  <section id="setup"><div class="wrap">
+    <div class="kicker">Setup</div>
+    <h2>Running in under a minute.</h2>
+    <p class="sub">No account to create and nothing else to install.</p>
+    <div class="steps">
+      <div class="step glass glow"><h3>Download</h3><p>Get <b>Lumora.exe</b> and open it. Windows may say it doesn't recognise the app: choose <b>More info</b>, then <b>Run anyway</b>.</p></div>
+      <div class="step glass glow"><h3>Install</h3><p>Lumora's own setup screen copies it into place and adds your shortcuts. No admin rights needed.</p></div>
+      <div class="step glass glow"><h3>Press play</h3><p>Start a song in Spotify. Your desktop picks it up, and you can change anything in Settings.</p></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap split">
+    <div>
+      <div class="kicker">Customise</div>
+      <h2>Make it look like yours.</h2>
+      <p class="sub" style="margin-bottom:0">Forty-eight settings, all searchable. Pick how the cover fits your screen, how bright the backdrop is, the clock colour, the lyric font, size and colour, and the look of every panel.</p>
+      <div class="chips"><span>Panel style</span><span>Panel tint</span><span>Clock colour</span><span>Lyric styles</span><span>Cover fit</span><span>Brightness</span><span>Your own video</span><span>Per-display light</span></div>
+    </div>
+    <div class="shot"><img src="settings.png" width="1180" height="740" loading="lazy" alt="Lumora's settings page, showing a search box, a master switch, the Spotify and Discord sections and panel style choices"></div>
+  </div></section>
+
+  <section id="faq"><div class="wrap">
+    <div class="kicker">FAQ</div>
+    <h2>Questions people ask.</h2>
+    <p class="sub">Short, honest answers.</p>
+    <details class="glass"><summary>Is it really free?</summary><p>Yes. Lumora is free and its source code is public on GitHub. There are no accounts, ads or paid tiers.</p></details>
+    <details class="glass"><summary>Why does Windows warn me when I open it?</summary><p>The download isn't code-signed, which costs money every year, so Windows shows a "Windows protected your PC" notice for it. Choose More info, then Run anyway. You can read or build the source yourself on GitHub if you'd rather check first.</p></details>
+    <details class="glass"><summary>Does every song get a music video?</summary><p>No. Lumora uses official preview clips from Apple's public catalog, which has a video for only some songs. When there isn't one, you get the song's cover as the backdrop.</p></details>
+    <details class="glass"><summary>Do I need Spotify Premium?</summary><p>Not to use Lumora. Lyrics, backdrops, the clock and the basic controls work on any account. Premium is only needed for starting or skipping to a specific song from Lumora, because Spotify requires it for any outside app.</p></details>
+    <details class="glass"><summary>Does it listen to my microphone or track me?</summary><p>No. To follow the beat it listens to what your speakers are playing, never the microphone, and nothing is recorded. To find lyrics, covers and videos it sends only the song title and artist to public catalogs. There is no analytics or tracking.</p></details>
+    <details class="glass"><summary>Will it slow my PC down?</summary><p>On the PC it was built on, it used about 1 to 2% of the processor and around 5% of the graphics card with a moving backdrop. There's an optimised mode, and it gets lighter on battery. Your PC may differ.</p></details>
+    <details class="glass"><summary>Does it work with Apple Music or YouTube Music?</summary><p>Not at the moment. Lumora follows the Spotify desktop app only.</p></details>
+    <details class="glass"><summary>How do I remove it?</summary><p>Run "Uninstall Lumora" from the folder it installed to. It removes the app, its shortcuts and its start-with-Windows entry.</p></details>
+  </div></section>
+
+  <div class="wrap">
+    <div class="final glass glow">
+      <img src="icon.png" alt="">
+      <h2>Dim the room. Press play.</h2>
+      <p class="sub" style="margin:0 auto 26px">Free for Windows 10 and 11.</p>
+      <a class="btn" href="https://github.com/fantabtw/lumora/releases/latest/download/Lumora.exe">Download Lumora</a>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <a class="brand" href="#top" style="margin:0"><img src="icon.png" alt="">Lumora</a>
+  <p>Lumora is an independent project and is not affiliated with or endorsed by Spotify, Apple or Discord.</p>
+  <a href="https://github.com/fantabtw/lumora">GitHub</a>
+  <a href="https://github.com/fantabtw/lumora/releases">All versions</a>
+</div></footer>
+
+<script>
+  // the light on each glass card follows the cursor
+  document.querySelectorAll('.glow').forEach(el => el.addEventListener('pointermove', e => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }));
+  // a real clock in the illustration
+  const c = document.querySelector('.clock b'), d = document.querySelector('.clock small');
+  const tick = () => { const n = new Date(); c.textContent = (n.getHours() % 12 || 12) + ':' + String(n.getMinutes()).padStart(2, '0');
+    d.textContent = n.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
+  tick(); setInterval(tick, 20000);
+</script>
+</body>
+</html>

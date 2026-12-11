@@ -6,3 +6,4 @@ install-spotify-theme.ps1
 *.user
 .vs/
 BuildIds.cs
+.claude/
