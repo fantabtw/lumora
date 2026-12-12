@@ -55,7 +55,7 @@ namespace Glowbeat
         /// Master switch: everything Lumora draws on the desktop is paused (the app window still works).
         public bool AllOff { get; set; } = false;
         public bool VolumeBar { get; set; } = true;
-        public string VolumeColor { get; set; } = "Song colours";
+        public string VolumeColor { get; set; } = "Liquid glass";
         public string VolumeCustomColor { get; set; } = "#FFFFFF";
         public string LibraryBackdrop { get; set; } = "Song colours";   // or "Dark"
         public string LibraryRows { get; set; } = "Comfortable";        // or "Compact"
@@ -113,6 +113,7 @@ namespace Glowbeat
             catch { }
             try { if (File.Exists(PathFile)) {
                     var st = JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathFile), Opts) ?? new();
+                    if (st.SettingsVersion < 11 && st.VolumeColor == "Song colours") st.VolumeColor = "Liquid glass";   // the volume bar now matches the glass panels by default
                     if (st.SettingsVersion < 10) st.ShowCoverFlow = true;   // one-time: bring the album covers back (rows in the settings page used to toggle on any click)
                     if (st.SettingsVersion < 9)
                     {   // the edge light's old styles mixed motion and colour: split them
@@ -130,11 +131,11 @@ namespace Glowbeat
                     if (st.SettingsVersion < 2) { st.SettingsVersion = 3; }   // new, better default backdrop
                     if (string.IsNullOrWhiteSpace(st.DiscordAppId)) st.DiscordAppId = new Settings().DiscordAppId;
                     if (string.IsNullOrWhiteSpace(st.DiscordButtonUrl) || st.DiscordButtonUrl.Contains("github.com/fantabtw/lumora")) st.DiscordButtonUrl = DownloadPage;   // the website replaced the GitHub page
-                    st.SettingsVersion = 10;
+                    st.SettingsVersion = 11;
                     return st;
                 } }
             catch (Exception ex) { LoadError = ex.GetType().Name + ": " + ex.Message; }
-            return new Settings { SettingsVersion = 10 };
+            return new Settings { SettingsVersion = 11 };
         }
 
         /// Demo mode (--fresh): behave like a brand-new install and never write to disk.

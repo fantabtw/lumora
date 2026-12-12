@@ -232,7 +232,7 @@ namespace Glowbeat
             if (_cfg.UseAlbumColors) { _a = _m.ColorA; _b = _m.ColorB; }
             else { _a = (Color)ColorConverter.ConvertFromString(_cfg.CustomColorA); _b = (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB); }
             _fill.Background = new LinearGradientBrush(_a, _b, 0); _flow.SetGlow(_a); Fx.Accent = _a;
-            if (Look.Album != _a) { Look.Album = _a; if (Look.Tint == "Album") Look.Apply(); } _bg.SetColors(_a, _b); _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
+            if (Look.Album != _a) { Look.Album = _a; if (Look.Tint == "Album") Look.Apply(); } _bg.SetColors(_a, _b); _vol.Apply(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a);
 
             var key = _m.Title + "|" + _m.Artist;
             if (key != _songKey && _m.Title.Length > 0)

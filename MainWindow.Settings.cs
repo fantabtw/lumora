@@ -358,7 +358,7 @@ namespace Glowbeat
                     _cfg.VolumeCustomColor = $"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}";
                 }
                 _cfg.VolumeColor = v;
-            }, "Song colours follows the cover of what's playing. Custom opens a colour picker.");
+            }, "Song colours follows the cover of what's playing. Liquid glass matches the glass panels. Custom opens a colour picker.");
             Toggle("Start every song at 0:15", "Skips intros.", () => _cfg.StartAt15, v => _cfg.StartAt15 = v);
 
             // Performance
@@ -374,8 +374,6 @@ namespace Glowbeat
             if (Settings.TipPage.Length > 0)
                 Button("Support Lumora", "Lumora is free. If you enjoy it, you can leave a tip. Everything works the same either way.", "♡ Tip",
                     () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Settings.TipPage) { UseShellExecute = true }); } catch { } });
-            var ver = T(12, FontWeights.Normal, 110); ver.Text = "Lumora 1.0  ·  follows Spotify only  ·  settings saved automatically"; ver.Margin = new Thickness(4, 18, 0, 0);
-            _sp.Children.Add(ver);
             _noResults = T(15, FontWeights.SemiBold, 140); _noResults.Text = "No settings match that. Try another word."; _noResults.Margin = new Thickness(6, 24, 0, 0); _noResults.Visibility = Visibility.Collapsed; _sp.Children.Add(_noResults);
             FilterSettings();
         }

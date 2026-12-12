@@ -281,7 +281,7 @@ namespace Glowbeat
             _time.Foreground = new SolidColorBrush(Color.FromArgb(225, clock.R, clock.G, clock.B)); _date.Foreground = new SolidColorBrush(clock);
             _prog.Background = new LinearGradientBrush(_a, _cfg.UseAlbumColors ? _m.ColorB : (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB), 0);
             _aurora.SetColors(_a, _m.ColorB); _tintBrush.Color = _a;
-            _vol.Visibility = _cfg.VolumeBar && !_m.IsAppleMusic ? Visibility.Visible : Visibility.Collapsed; _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
+            _vol.Visibility = _cfg.VolumeBar && !_m.IsAppleMusic ? Visibility.Visible : Visibility.Collapsed; _vol.Apply(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a);
             ApplyBackdrop(); ApplyShade();
 
             var sk = _m.Title + "|" + _m.Artist;

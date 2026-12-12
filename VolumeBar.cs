@@ -11,7 +11,7 @@ namespace Glowbeat
     /// While dragging it reports the level a few times a second and once more on release, so Spotify isn't flooded with requests.
     public class VolumeBar : StackPanel
     {
-        public static readonly string[] Colors_ = { "Song colours", "White", "Pink", "Blue", "Green", "Gold", "Red", "Custom" };
+        public static readonly string[] Colors_ = { "Song colours", "Liquid glass", "White", "Pink", "Blue", "Green", "Gold", "Red", "Custom" };
         readonly TextBlock _icon = new() { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
         readonly Border _track = new() { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)) };
         readonly Border _fill = new() { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.White };
@@ -52,6 +52,20 @@ namespace Glowbeat
         public void Show(int percent) { if (percent < 0 || Busy) return; _value = Math.Clamp(percent, 0, 100); _sent = _value; Paint(); }
 
         public void SetColor(Color c) { var b = new SolidColorBrush(c); b.Freeze(); _fill.Background = b; }
+
+        /// Applies the chosen look: a colour, or "Liquid glass" (a clear glass tube with a bright fill, like the panels).
+        public void Apply(string name, string custom, Color song)
+        {
+            bool glass = name == "Liquid glass";
+            _track.Height = _fill.Height = glass ? 7 : 4; _track.CornerRadius = _fill.CornerRadius = new CornerRadius(glass ? 3.5 : 2);
+            _track.BorderThickness = new Thickness(glass ? .7 : 0); _track.BorderBrush = glass ? new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)) : null;
+            _track.Background = new SolidColorBrush(Color.FromArgb(glass ? (byte)36 : (byte)60, 255, 255, 255));
+            if (!glass) { SetColor(Pick(name, custom, song)); _knob.Effect = null; return; }
+            var g = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(245, 255, 255, 255), 0)); g.GradientStops.Add(new GradientStop(Color.FromArgb(150, 255, 255, 255), .55)); g.GradientStops.Add(new GradientStop(Color.FromArgb(205, 255, 255, 255), 1));
+            g.Freeze(); _fill.Background = g;
+            _knob.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 8, ShadowDepth = 0, Opacity = .6, Color = Colors.White };
+        }
 
         void Paint()
         {

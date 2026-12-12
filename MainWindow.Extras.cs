@@ -315,7 +315,7 @@ namespace Glowbeat
         void ShowState()
         {
             if (_state != null) _vol.Show(_state.Volume);
-            _vol.Visibility = _cfg.VolumeBar ? Visibility.Visible : Visibility.Collapsed; _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
+            _vol.Visibility = _cfg.VolumeBar ? Visibility.Visible : Visibility.Collapsed; _vol.Apply(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a);
             _shuffle.Opacity = _state?.Shuffle == true ? 1 : .45;
             _shuffle.Foreground = _state?.Shuffle == true ? new SolidColorBrush(_a) : Brushes.White;
             var rep = _state?.Repeat ?? "off";
@@ -360,7 +360,7 @@ namespace Glowbeat
         // ---------- layout toggles ----------
         public void ApplyLayout()
         {
-            _vol.Visibility = _cfg.VolumeBar ? Visibility.Visible : Visibility.Collapsed; _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
+            _vol.Visibility = _cfg.VolumeBar ? Visibility.Visible : Visibility.Collapsed; _vol.Apply(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a);
             _flow.Visibility = _cfg.ShowCoverFlow ? Visibility.Visible : Visibility.Collapsed;
             bool right = _cfg.ShowLyricsPanel;
             _rightPanel.Visibility = right ? Visibility.Visible : Visibility.Collapsed;
