@@ -1,11 +1,19 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lumora",
+  "main": "worker.js",
   "compatibility_date": "2026-12-08",
   "observability": {
     "enabled": true
   },
   "assets": {
-    "directory": "docs"
-  }
+    "directory": "docs",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "DOWNLOADS",
+      "id": "1cf2511ebb7441a9aa8df2aee025de0c"
+    }
+  ]
 }
