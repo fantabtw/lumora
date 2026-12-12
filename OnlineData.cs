@@ -34,7 +34,7 @@ namespace Glowbeat
             {
                 var pic = await Task.Run(async () =>
                 {
-                    var bytes = await Http.GetByteArrayAsync(url);
+                    byte[] bytes; try { bytes = await Http.GetByteArrayAsync(url); } catch { await Task.Delay(500); bytes = await Http.GetByteArrayAsync(url); }   // one retry: a busy list asks for many covers at once
                     var bi = new System.Windows.Media.Imaging.BitmapImage(); bi.BeginInit(); bi.StreamSource = new System.IO.MemoryStream(bytes); bi.DecodePixelWidth = width;
                     bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.EndInit(); bi.Freeze();
                     return (System.Windows.Media.Imaging.BitmapSource)bi;

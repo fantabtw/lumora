@@ -26,7 +26,7 @@ namespace Glowbeat
         static readonly Dictionary<string, string> NavIcons = new()
         {
             ["General"] = "\uE713", ["Music app"] = "\uE8D6", ["Spotify"] = "\uE93C", ["Discord"] = "\uE8F2", ["Look"] = "\uE790", ["Features"] = "\uE71D",
-            ["Desktop mode"] = "\uE7F4", ["Lyrics"] = "\uE8BD", ["Wallpaper"] = "\uE91B", ["Edge light"] = "\uE706", ["Playback"] = "\uE768", ["Performance"] = "\uE9D9", ["System"] = "\uE7F8"
+            ["Desktop mode"] = "\uE7F4", ["Lyrics"] = "\uE8BD", ["Library"] = "\uE8FD", ["Wallpaper"] = "\uE91B", ["Edge light"] = "\uE706", ["Playback"] = "\uE768", ["Performance"] = "\uE9D9", ["System"] = "\uE7F8"
         };
 
         void BuildSettings(Grid root)
@@ -301,6 +301,13 @@ namespace Glowbeat
             if (_cfg.WallpaperMode.StartsWith("Custom") && _cfg.CustomWallpaperPath.Length > 0)
             { var f = T(12, FontWeights.Normal, 130); f.Text = "Using: " + System.IO.Path.GetFileName(_cfg.CustomWallpaperPath); f.Margin = new Thickness(4, -2, 0, 8); _sp.Children.Add(f); }
             Toggle("Keep wallpaper when paused", "Off = your normal wallpaper returns when the music stops.", () => _cfg.WallpaperWhenPaused, v => _cfg.WallpaperWhenPaused = v);
+
+            // Library
+            Section("Library", "How your playlists and Liked Songs page looks. Its glass follows Panel style and Panel tint under Look.");
+            Choice("Library backdrop", new[] { "Song colours", "Dark" }, () => _cfg.LibraryBackdrop, v => _cfg.LibraryBackdrop = v, "Song colours puts a soft wash of the playing song's cover behind the glass.");
+            Choice("Song rows", new[] { "Comfortable", "Compact" }, () => _cfg.LibraryRows, v => _cfg.LibraryRows = v, "Compact fits more songs on screen.");
+            Toggle("Show song covers", "The small cover beside each song.", () => _cfg.LibraryCovers, v => _cfg.LibraryCovers = v);
+            Toggle("Show song lengths", "The time at the end of each row.", () => _cfg.LibraryDurations, v => _cfg.LibraryDurations = v);
 
             // Edge light
             Section("Edge light", "A glow around your screen that moves with the beat.");

@@ -131,7 +131,14 @@ namespace Glowbeat
         {
             if (!await Ensure()) return null;
             var r = await Call(HttpMethod.Get, path);
-            if (!r.IsSuccessStatusCode || r.StatusCode == HttpStatusCode.NoContent) return null;
+            if (!r.IsSuccessStatusCode)
+            {   // say why in the log (these used to fail silently and just show an empty list)
+                string body = ""; try { body = await r.Content.ReadAsStringAsync(); } catch { }
+                body = body.Replace((char)10, (char)32).Trim(); if (body.Length > 160) body = body[..160];
+                OnlineData.Note($"spotify {path.Split('?')[0]} -> {(int)r.StatusCode} {body}");
+                return null;
+            }
+            if (r.StatusCode == HttpStatusCode.NoContent) return null;
             var txt = await r.Content.ReadAsStringAsync(); if (string.IsNullOrWhiteSpace(txt)) return null;
             return JsonDocument.Parse(txt).RootElement;
         }
@@ -142,7 +149,7 @@ namespace Glowbeat
             var j = await GetJson("me/player");
             if (j == null || !j.Value.TryGetProperty("item", out var item) || item.ValueKind != JsonValueKind.Object) return null;
             var id = item.GetProperty("id").GetString(); bool liked = false;
-            var c = await GetJson("me/tracks/contains?ids=" + id);
+            var c = await GetJson("me/library/contains?uris=" + Uri.EscapeDataString("spotify:track:" + id));   // 2026 address ("me/tracks/contains" is refused now)
             if (c != null && c.Value.ValueKind == JsonValueKind.Array && c.Value.GetArrayLength() > 0) liked = c.Value[0].GetBoolean();
             string art = null;
             try { var imgs = item.GetProperty("album").GetProperty("images"); if (imgs.GetArrayLength() > 0) art = imgs[0].GetProperty("url").GetString(); } catch { }   // [0] = largest (640px)
@@ -159,7 +166,12 @@ namespace Glowbeat
             return "Spotify said " + (int)r.StatusCode;
         }
 
-        public Task<string> SetLiked(string id, bool like) => Send(like ? HttpMethod.Put : HttpMethod.Delete, "me/tracks?ids=" + id);
+        public async Task<string> SetLiked(string id, bool like)
+        {
+            var m = like ? HttpMethod.Put : HttpMethod.Delete;
+            var e = await Send(m, "me/library?uris=" + Uri.EscapeDataString("spotify:track:" + id));   // 2026 address
+            return e == null ? null : await Send(m, "me/tracks?ids=" + id);                            // the older one, for apps that still have it
+        }
         public Task<string> SetShuffle(bool on) => Send(HttpMethod.Put, "me/player/shuffle?state=" + (on ? "true" : "false"));
         public Task<string> SetRepeat(string mode) => Send(HttpMethod.Put, "me/player/repeat?state=" + mode);
         public Task<string> AddToQueue(string uri) => Send(HttpMethod.Post, "me/player/queue?uri=" + Uri.EscapeDataString(uri));
@@ -222,18 +234,66 @@ namespace Glowbeat
         public async Task<System.Collections.Generic.List<SpItem>> LikedSongs()
         {
             var list = new System.Collections.Generic.List<SpItem>();
-            var j = await GetJson("me/tracks?limit=50");
-            if (j?.TryGetProperty("items", out var items) == true) foreach (var it in items.EnumerateArray()) list.Add(TrackItem(it.GetProperty("track")));
+            for (int offset = 0; offset < 500; offset += 50)
+            {
+                var j = await GetJson($"me/tracks?limit=50&offset={offset}"); int got = 0;
+                if (j?.TryGetProperty("items", out var items) == true) foreach (var it in items.EnumerateArray()) { got++; try { list.Add(TrackItem(it.GetProperty("track"))); } catch { } }
+                if (got < 50) break;
+            }
             return list;
+        }
+
+        string _plKind = "items";
+        /// One page (100 songs) of a playlist, plus how many songs the playlist has in total.
+        public async Task<(System.Collections.Generic.List<SpItem> items, int total)> PlaylistPage(string id, int offset)
+        {
+            var list = new System.Collections.Generic.List<SpItem>();
+            var page = await GetJson($"playlists/{id}/{_plKind}?limit=100&offset={offset}");
+            if (page == null && _plKind == "items") { page = await GetJson($"playlists/{id}/tracks?limit=100&offset={offset}"); if (page != null) _plKind = "tracks"; }   // older apps still use "tracks"
+            if (page == null) return (list, -1);
+            int total = page.Value.TryGetProperty("total", out var tt) && tt.ValueKind == JsonValueKind.Number ? tt.GetInt32() : 0;
+            if (page.Value.TryGetProperty("items", out var items))
+                foreach (var it in items.EnumerateArray())
+                {
+                    if (it.ValueKind != JsonValueKind.Object) continue;
+                    JsonElement t = default; bool ok = (it.TryGetProperty("item", out t) || it.TryGetProperty("track", out t)) && t.ValueKind == JsonValueKind.Object && t.TryGetProperty("uri", out _) && t.TryGetProperty("artists", out _);
+                    if (ok) try { list.Add(TrackItem(t)); } catch { }
+                }
+            return (list, total);
+        }
+        /// One page (50 songs) of Liked Songs, plus the total.
+        public async Task<(System.Collections.Generic.List<SpItem> items, int total)> LikedPage(int offset)
+        {
+            var list = new System.Collections.Generic.List<SpItem>();
+            var j = await GetJson($"me/tracks?limit=50&offset={offset}");
+            if (j == null) return (list, -1);
+            int total = j.Value.TryGetProperty("total", out var tt) && tt.ValueKind == JsonValueKind.Number ? tt.GetInt32() : 0;
+            if (j.Value.TryGetProperty("items", out var items)) foreach (var it in items.EnumerateArray()) try { list.Add(TrackItem(it.GetProperty("track"))); } catch { }
+            return (list, total);
         }
 
         public async Task<System.Collections.Generic.List<SpItem>> PlaylistTracks(string id)
         {
             var list = new System.Collections.Generic.List<SpItem>();
-            var j = await GetJson($"playlists/{id}/tracks?limit=100");
-            if (j?.TryGetProperty("items", out var items) == true)
-                foreach (var it in items.EnumerateArray())
-                    if (it.TryGetProperty("track", out var t) && t.ValueKind == JsonValueKind.Object && t.TryGetProperty("uri", out _)) list.Add(TrackItem(t));
+            // Spotify renamed this in 2026: "items" is the current address, "tracks" the old one (still used by older apps)
+            JsonElement? j = null; string kind = "items";
+            for (int offset = 0; offset < 1000; offset += 100)   // long playlists come 100 songs at a time
+            {
+                var page = await GetJson($"playlists/{id}/{kind}?limit=100&offset={offset}");
+                if (page == null && offset == 0) { kind = "tracks"; page = await GetJson($"playlists/{id}/tracks?limit=100"); }
+                if (page == null) break; j ??= page;
+                int got = 0;
+                if (page.Value.TryGetProperty("items", out var items))
+                    foreach (var it in items.EnumerateArray())
+                    {
+                        got++;
+                        if (it.ValueKind != JsonValueKind.Object) continue;
+                        JsonElement t = default; bool ok = (it.TryGetProperty("item", out t) || it.TryGetProperty("track", out t)) && t.ValueKind == JsonValueKind.Object && t.TryGetProperty("uri", out _) && t.TryGetProperty("artists", out _);
+                        if (ok) try { list.Add(TrackItem(t)); } catch { }
+                    }
+                if (got < 100) break;
+            }
+            if (list.Count == 0 && j != null) OnlineData.Note("spotify playlist shape: " + j.Value.GetRawText()[..Math.Min(300, j.Value.GetRawText().Length)].Replace((char)10, (char)32));
             return list;
         }
 

@@ -14,25 +14,43 @@ namespace Glowbeat
     {
         readonly Border _library = new() { Visibility = Visibility.Collapsed };
         readonly StackPanel _libNav = new(), _libBody = new() { MaxWidth = 900 };
+        readonly Image _libArt = new() { Stretch = Stretch.UniformToFill, Opacity = .55 }; Action _libMore; SpItem _libItem;
+        long _libTicket;
         ScrollViewer _libScroll; string _libOpen = ""; readonly Dictionary<string, Border> _libRows = new();
 
         void BuildLibrary(Grid root)
         {
-            _library.Background = new SolidColorBrush(Color.FromRgb(9, 9, 13));
             Grid.SetRow(_library, 1);
-            var g = new Grid { MaxWidth = 1240 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(288) }); g.ColumnDefinitions.Add(new ColumnDefinition());
-            var side = new DockPanel { Margin = new Thickness(22, 14, 6, 22), LastChildFill = true };
-            var head = T(28, FontWeights.Bold); head.Text = "Your library"; head.Margin = new Thickness(10, 4, 0, 14); DockPanel.SetDock(head, Dock.Top); side.Children.Add(head);
-            var back = NavItem("\uE72B", "Back to Lumora", CloseLibrary); back.Margin = new Thickness(0, 10, 0, 0); DockPanel.SetDock(back, Dock.Bottom); side.Children.Add(back);
+            // backdrop: the playing song's colours, softly, under dark glass (or plain dark, in Settings > Library)
+            var back = new Grid { ClipToBounds = true };
+            back.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(9, 9, 13)) });
+            RenderOptions.SetBitmapScalingMode(_libArt, BitmapScalingMode.Linear); back.Children.Add(_libArt);
+            back.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(150, 8, 8, 12), Color.FromArgb(215, 8, 8, 12), 90) });
+            var g = new Grid { MaxWidth = 1260 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            var side = new DockPanel { Margin = new Thickness(14, 14, 12, 14), LastChildFill = true };
+            var head = T(26, FontWeights.Bold); head.Text = "Your library"; head.Margin = new Thickness(8, 4, 0, 12); DockPanel.SetDock(head, Dock.Top); side.Children.Add(head);
+            var close = NavItem("\uE72B", "Back to Lumora", CloseLibrary); close.Margin = new Thickness(0, 8, 0, 0); DockPanel.SetDock(close, Dock.Bottom); side.Children.Add(close);
             side.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _libNav });
-            g.Children.Add(side);
-            _libScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _libBody, Padding = new Thickness(22, 18, 30, 30) };
+            var sideGlass = Look.Panel(new Border { CornerRadius = new CornerRadius(24), Margin = new Thickness(18, 16, 4, 18), Child = side });
+            g.Children.Add(sideGlass);
+            _libScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _libBody, Padding = new Thickness(22, 20, 30, 30) };
+            _libScroll.ScrollChanged += (_, e) => { if (e.VerticalOffset > _libScroll.ScrollableHeight - 900) _libMore?.Invoke(); };
             Grid.SetColumn(_libScroll, 1); g.Children.Add(_libScroll);
-            _library.Child = g;
+            back.Children.Add(g);
+            _library.Child = back;
             root.Children.Add(_library);
         }
 
+        /// Re-applies the library's look after a setting changes or the song (and so its colours) changes.
+        public void RefreshLibraryLook()
+        {
+            _libArt.Source = _cfg.LibraryBackdrop == "Dark" ? null : _m.ArtBlur;
+            if (LibraryOpen && _libItem != null && _libLookSeen != LibLookKey) OpenInLibrary(_libItem);
+        }
+        string LibLookKey => $"{_cfg.LibraryRows}|{_cfg.LibraryCovers}|{_cfg.LibraryDurations}"; string _libLookSeen = "";
+
+        public static bool TestOpenLast;
         public void CloseLibrary() { _library.Visibility = Visibility.Collapsed; }
         public bool LibraryOpen => _library.Visibility == Visibility.Visible;
 
@@ -42,7 +60,7 @@ namespace Glowbeat
             if (!NeedSpotify()) return;
             if (_settings.Visibility == Visibility.Visible) ToggleSettings();
             _results.Visibility = Visibility.Collapsed; _drop = "";
-            _library.Visibility = Visibility.Visible;
+            _library.Visibility = Visibility.Visible; _libArt.Source = _cfg.LibraryBackdrop == "Dark" ? null : _m.ArtBlur;
             if (_libNav.Children.Count == 0) LibNote(_libNav, "Loading your playlists…");
             var lists = await MyPlaylists();
             _libNav.Children.Clear(); _libRows.Clear();
@@ -53,7 +71,7 @@ namespace Glowbeat
                 row.MouseLeftButtonUp += (_, __) => OpenInLibrary(pl);
             }
             if (lists.Count == 0) { LibNote(_libNav, "No playlists found in your Spotify library."); return; }
-            OpenInLibrary(lists.FirstOrDefault(x => x.Uri == _libOpen) ?? lists[0]);
+            OpenInLibrary(lists.FirstOrDefault(x => x.Uri == _libOpen) ?? (TestOpenLast ? lists[^1] : lists[0]));
         }
 
         /// Opens the library page on one playlist (used by search results too).
@@ -93,8 +111,9 @@ namespace Glowbeat
 
         async void OpenInLibrary(SpItem pl)
         {
-            _libOpen = pl.Uri; bool liked = pl.Uri == "liked";
-            foreach (var kv in _libRows) { bool on = kv.Key == pl.Uri; kv.Value.Tag = on ? "on" : null; kv.Value.Background = on ? W(20) : Brushes.Transparent; }
+            _libOpen = pl.Uri; _libItem = pl; _libMore = null; _libLookSeen = LibLookKey; bool liked = pl.Uri == "liked";
+            bool compact = _cfg.LibraryRows == "Compact", showArt = _cfg.LibraryCovers, showDur = _cfg.LibraryDurations;
+            foreach (var kv in _libRows) { bool on = kv.Key == pl.Uri; kv.Value.Tag = on ? "on" : null; kv.Value.Background = on ? W(28) : Brushes.Transparent; }
             _libBody.Children.Clear(); _libScroll.ScrollToTop();
 
             // ---- header: cover, name, Play / Shuffle ----
@@ -109,12 +128,22 @@ namespace Glowbeat
             top.Children.Add(info); _libBody.Children.Add(top);
             var loading = T(14, FontWeights.Normal, 140); loading.Text = "Loading songs…"; loading.Margin = new Thickness(4, 0, 0, 0); _libBody.Children.Add(loading);
 
-            List<SpItem> items; try { items = liked ? await Spotify.LikedSongs() : await Spotify.PlaylistTracks(pl.Id); } catch { items = new(); }
-            if (_libOpen != pl.Uri) return;
+            // the first page shows at once; the rest of a long playlist keeps arriving in the background
+            int step = liked ? 50 : 100, totalSongs = 0; long ticket = ++_libTicket;
+            async System.Threading.Tasks.Task<List<SpItem>> Page(int offset)
+            {
+                try { var (got, tot) = liked ? await Spotify.LikedPage(offset) : await Spotify.PlaylistPage(pl.Id, offset); if (tot > 0) totalSongs = tot; return tot < 0 ? null : got; } catch { return null; }
+            }
+            var items = await Page(0) ?? new List<SpItem>();
+            if (_libOpen != pl.Uri || ticket != _libTicket) return;
             _libBody.Children.Remove(loading);
             var uris = items.Select(x => x.Uri).ToList();
-            int total = items.Sum(x => x.Ms); var len = TimeSpan.FromMilliseconds(total);
-            meta.Text = $"{pl.Sub}  ·  {items.Count} song{(items.Count == 1 ? "" : "s")}" + (total > 0 ? $"  ·  {(len.TotalHours >= 1 ? $"{(int)len.TotalHours} hr {len.Minutes} min" : $"{len.Minutes} min")}" : "");
+            void Meta(bool done)
+            {
+                int n = Math.Max(totalSongs, items.Count); long ms = items.Sum(x => (long)x.Ms); var len = TimeSpan.FromMilliseconds(ms);
+                meta.Text = $"{pl.Sub}  ·  {n:N0} song{(n == 1 ? "" : "s")}" + (done && ms > 0 ? $"  ·  {(len.TotalHours >= 1 ? $"{(int)len.TotalHours} hr {len.Minutes} min" : $"{len.Minutes} min")}" : done ? "" : $"  ·  loading {items.Count:N0} of {n:N0}…");
+            }
+            Meta(items.Count >= totalSongs);
 
             Border Pill(string glyph, string text, bool solid, Action click)
             {
@@ -139,33 +168,56 @@ namespace Glowbeat
             }));
             if (items.Count == 0) { LibNote(_libBody, "This playlist has no songs Lumora can read."); return; }
 
-            // ---- songs: one calm group, a hairline between rows ----
+            // ---- songs: one glass group, a hairline between rows; long playlists are drawn 80 rows at a time as you scroll ----
             var list = new StackPanel();
-            var group = new Border { CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(Color.FromArgb(150, 22, 23, 31)), BorderBrush = W(20), BorderThickness = new Thickness(1), Child = list, ClipToBounds = true };
-            for (int n = 0; n < items.Count; n++)
+            var group = Look.Panel(new Border { CornerRadius = new CornerRadius(20), Child = list, ClipToBounds = true });
+            int drawn = 0;
+            void More()
             {
-                var item = items[n]; int at = n; bool playing = item.Name == _m.Title;
-                var g = new Grid();
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
-                g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var num = T(13, FontWeights.Normal, 120); num.Text = playing ? "\uE768" : (n + 1).ToString(); if (playing) { num.FontFamily = new FontFamily("Segoe MDL2 Assets"); num.Foreground = new SolidColorBrush(_a); }
-                num.VerticalAlignment = VerticalAlignment.Center; num.HorizontalAlignment = HorizontalAlignment.Center; g.Children.Add(num);
-                var art = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left,
-                    Background = !string.IsNullOrEmpty(item.Art) && Uri.IsWellFormedUriString(item.Art, UriKind.Absolute) ? OnlineData.WebBrush(item.Art, 96) : W(16) };
-                Grid.SetColumn(art, 1); g.Children.Add(art);
-                var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(txt, 2);
-                var a1 = T(14.5, FontWeights.SemiBold); a1.Text = item.Name; if (playing) a1.Foreground = new SolidColorBrush(_a);
-                var a2 = T(12.5, FontWeights.Normal, 145); a2.Text = item.Sub; txt.Children.Add(a1); txt.Children.Add(a2); g.Children.Add(txt);
-                var dur = T(13, FontWeights.Normal, 130); dur.Text = Clock(item.Ms); dur.VerticalAlignment = VerticalAlignment.Center; dur.Margin = new Thickness(16, 0, 6, 0); Grid.SetColumn(dur, 3); g.Children.Add(dur);
-                var row = new Border { Child = g, Padding = new Thickness(10, 9, 14, 9), Background = Brushes.Transparent, Cursor = Cursors.Hand, BorderBrush = W(12), BorderThickness = new Thickness(0, n == 0 ? 0 : 1, 0, 0) };
-                row.MouseEnter += (_, __) => row.Background = W(9); row.MouseLeave += (_, __) => row.Background = Brushes.Transparent;
-                row.MouseLeftButtonUp += async (_, __) => { var e = liked ? await Spotify.PlayList(uris.Skip(at)) : await Spotify.PlayContext(pl.Uri, item.Uri); Toast(e ?? $"Playing {item.Name}"); };
-                var menu = new ContextMenu(); var q = new MenuItem { Header = "Add to queue (plays next)" };
-                q.Click += async (_, __) => { var e = await Spotify.AddToQueue(item.Uri); Toast(e ?? $"Added {item.Name} to the queue"); };
-                menu.Items.Add(q); row.ContextMenu = menu;
-                list.Children.Add(row);
+                int end = Math.Min(items.Count, drawn + 80);
+                for (int n = drawn; n < end; n++)
+                {
+                    var item = items[n]; int at = n; bool playing = item.Name == _m.Title;
+                    var g = new Grid();
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(showArt ? (compact ? 44 : 56) : 4) });
+                    g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    var num = T(13, FontWeights.Normal, 130); num.Text = playing ? "\uE768" : (n + 1).ToString(); if (playing) { num.FontFamily = new FontFamily("Segoe MDL2 Assets"); num.Foreground = new SolidColorBrush(_a); }
+                    num.VerticalAlignment = VerticalAlignment.Center; num.HorizontalAlignment = HorizontalAlignment.Center; g.Children.Add(num);
+                    if (showArt)
+                    {
+                        double sz = compact ? 32 : 42;
+                        var art = new Border { Width = sz, Height = sz, CornerRadius = new CornerRadius(compact ? 6 : 8), HorizontalAlignment = HorizontalAlignment.Left,
+                            Background = !string.IsNullOrEmpty(item.Art) && Uri.IsWellFormedUriString(item.Art, UriKind.Absolute) ? OnlineData.WebBrush(item.Art, 96) : W(16) };
+                        Grid.SetColumn(art, 1); g.Children.Add(art);
+                    }
+                    FrameworkElement txt;
+                    var a1 = T(compact ? 14 : 14.5, FontWeights.SemiBold); a1.Text = item.Name; if (playing) a1.Foreground = new SolidColorBrush(_a);
+                    var a2 = T(12.5, FontWeights.Normal, 150); a2.Text = item.Sub;
+                    if (compact) { var dp = new DockPanel { VerticalAlignment = VerticalAlignment.Center }; a1.Margin = new Thickness(0, 0, 12, 0); a2.VerticalAlignment = VerticalAlignment.Center; dp.Children.Add(a1); dp.Children.Add(a2); txt = dp; }
+                    else { var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; sp.Children.Add(a1); sp.Children.Add(a2); txt = sp; }
+                    Grid.SetColumn(txt, 2); g.Children.Add(txt);
+                    if (showDur) { var dur = T(13, FontWeights.Normal, 140); dur.Text = Clock(item.Ms); dur.VerticalAlignment = VerticalAlignment.Center; dur.Margin = new Thickness(16, 0, 6, 0); Grid.SetColumn(dur, 3); g.Children.Add(dur); }
+                    var row = new Border { Child = g, Padding = new Thickness(10, compact ? 6 : 9, 14, compact ? 6 : 9), Background = Brushes.Transparent, Cursor = Cursors.Hand, BorderBrush = W(14), BorderThickness = new Thickness(0, n == 0 ? 0 : 1, 0, 0) };
+                    row.MouseEnter += (_, __) => row.Background = W(12); row.MouseLeave += (_, __) => row.Background = Brushes.Transparent;
+                    row.MouseLeftButtonUp += async (_, __) => { var e = liked ? await Spotify.PlayList(uris.Skip(at)) : await Spotify.PlayContext(pl.Uri, item.Uri); Toast(e ?? $"Playing {item.Name}"); };
+                    var menu = new ContextMenu(); var q = new MenuItem { Header = "Add to queue (plays next)" };
+                    q.Click += async (_, __) => { var e = await Spotify.AddToQueue(item.Uri); Toast(e ?? $"Added {item.Name} to the queue"); };
+                    menu.Items.Add(q); row.ContextMenu = menu;
+                    list.Children.Add(row);
+                }
+                drawn = end;
             }
+            More(); _libMore = More;
             _libBody.Children.Add(group);
+            for (int offset = step; offset < totalSongs && offset < 20000; offset += step)
+            {
+                var more = await Page(offset);
+                if (_libOpen != pl.Uri || ticket != _libTicket) return;
+                if (more == null) break;
+                items.AddRange(more); uris.AddRange(more.Select(x => x.Uri)); _libMore = More; Meta(false);
+                if (more.Count == 0 && offset + step >= totalSongs) break;
+            }
+            Meta(true);
         }
     }
 }

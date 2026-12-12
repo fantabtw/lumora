@@ -222,7 +222,7 @@ namespace Glowbeat
             _albumName.Text = _m.AlbumTitle;
             var s = _m.Source.ToLowerInvariant();
             _src.Text = s.Contains("spotify") ? "● SPOTIFY" : s.Contains("apple") ? "● APPLE MUSIC" : s.Contains("chrome") || s.Contains("edge") || s.Contains("firefox") || s.Contains("opera") ? "● BROWSER" : s.Length > 0 ? "● " + s.Split('!')[0].Split('.')[0].ToUpperInvariant() : "● IDLE";
-            _bg.SetArt(_m.ArtBlur);
+            _bg.SetArt(_m.ArtBlur); RefreshLibraryLook();
             _play.Content = _m.Playing ? "" : "";
             if (_cfg.UseAlbumColors) { _a = _m.ColorA; _b = _m.ColorB; }
             else { _a = (Color)ColorConverter.ConvertFromString(_cfg.CustomColorA); _b = (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB); }

@@ -20,6 +20,8 @@ namespace Glowbeat
         protected override async void OnStartup(StartupEventArgs e)
         {
             // Safety net: an unexpected error is logged and shown, never a silent close.
+            // errors raised from the tray icon and its menu (WinForms) are logged too, instead of showing .NET's error box
+            try { WF.Application.SetUnhandledExceptionMode(WF.UnhandledExceptionMode.CatchException); WF.Application.ThreadException += (_, ex) => { _errorCount++; LogError(ex.Exception); }; } catch { }
             DispatcherUnhandledException += (_, ex) => { _errorCount++; LogError(ex.Exception); ex.Handled = true; try { _main?.Toast("Something went wrong — it's been logged"); } catch { } };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, ex) => { LogError(ex.Exception); ex.SetObserved(); };
             AppDomain.CurrentDomain.UnhandledException += (_, ex) => LogError(ex.ExceptionObject as Exception);
@@ -79,6 +81,10 @@ namespace Glowbeat
                     if (_cfg.StartAt15 && _media.Duration.TotalSeconds > 40 && _media.Position.TotalSeconds < 5) _media.Seek(TimeSpan.FromSeconds(15));
                 }
             });
+            // Alt+F4 (or anything else that closes a Lumora window) must only hide it: a closed window can never be shown again,
+            // and the next attempt to show it used to pop an error box. Quitting from the tray still closes everything.
+            foreach (var w in new Window[] { _main, _desk, _lyr, _wall, _player })
+                w.Closing += (snd, ce) => { if (_quitting) return; ce.Cancel = true; if (!ReferenceEquals(snd, _desk)) ((Window)snd).Hide(); };
             Try("desktop view", () => { if (_cfg.DesktopMode && !_cfg.AllOff) _desk.Show(); });
             Try("tray icon", BuildTray);
             if (e.Args.Contains("--settings")) _main.OpenSettings();
@@ -86,7 +92,7 @@ namespace Glowbeat
             if (e.Args.Contains("--nowelcome")) _main.HideWelcome();
             var wAt = Array.IndexOf(e.Args, "--welcome"); if (wAt >= 0 && wAt + 1 < e.Args.Length && int.TryParse(e.Args[wAt + 1], out var wPage)) _main.ShowWelcomePage(wPage);
             if (e.Args.Contains("--search")) _main.TestSearch("drake");
-            if (e.Args.Contains("--playlists")) { Settings.NoSave = true; _main.ShowLibrary(); }
+            if (e.Args.Contains("--playlists")) { Settings.NoSave = true; Glowbeat.MainWindow.TestOpenLast = e.Args.Contains("--last"); _main.ShowLibrary(); }
             if (e.Args.Contains("--selftest"))
             {
                 var tt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
@@ -187,6 +193,8 @@ namespace Glowbeat
 
         protected override void OnExit(ExitEventArgs e) { try { if (_tray != null) _tray.Visible = false; } catch { } base.OnExit(e); }
 
+        bool _quitting;
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e) { _quitting = true; base.OnSessionEnding(e); }
         int _errorCount;
         /// Bug sweep: flips every option the app has and checks nothing throws and the windows end up in the right state.
         /// Runs with settings saving switched off, so the user's own settings are never touched.
@@ -435,7 +443,7 @@ namespace Glowbeat
             m.Items.Add(Item("Step aside for full screen", _cfg.HideOnFullscreen, () => _cfg.HideOnFullscreen = !_cfg.HideOnFullscreen));
             m.Items.Add(Item("Start with Windows", Autostart, () => Autostart = !Autostart));
             m.Items.Add(new WF.ToolStripSeparator());
-            m.Items.Add(Item("Quit", false, () => { _cfg.Save(); _tray.Visible = false; _audio.Dispose(); Shutdown(); }));
+            m.Items.Add(Item("Quit", false, () => { _quitting = true; _cfg.Save(); _tray.Visible = false; _audio.Dispose(); Shutdown(); }));
         }
 
         void ConnectSpotify() { ShowMain(); _main.OpenSpotifyLogin(); }
