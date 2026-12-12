@@ -45,12 +45,13 @@ namespace Glowbeat
             var mvAt = Array.IndexOf(e.Args, "--mvtest"); if (mvAt >= 0 && mvAt + 1 < e.Args.Length) DesktopWindow.TestVideo = e.Args[mvAt + 1];
             Look.Load(_cfg);
             if (e.Args.Contains("--desk")) { Settings.NoSave = true; _cfg.DesktopMode = true; }   // test flag: desktop mode on for this run only, nothing saved
-            _audio = new AudioService(); _audio.Start();
+            Note($"starting (desktop mode {(_cfg.DesktopMode ? "on" : "off")}, everything-off {(_cfg.AllOff ? "on" : "off")})");
+            _audio = new AudioService(); Try("audio", () => _audio.Start());
             _media = new MediaService();
             _media.Changed += () => Dispatcher.BeginInvoke(() => _player?.Update());
             _media.PreferredApp = _cfg.MusicApp;
             try { await _media.InitAsync(); } catch { }
-            BuildEdges();
+            Try("edge light", BuildEdges);
             _player = new PlayerWindow(_media, _cfg);
             if (_cfg.Player && !_cfg.DesktopMode && !_cfg.AllOff) _player.Show();
             _spotify = new SpotifyApi(_cfg);
@@ -74,8 +75,8 @@ namespace Glowbeat
                     if (_cfg.StartAt15 && _media.Duration.TotalSeconds > 40 && _media.Position.TotalSeconds < 5) _media.Seek(TimeSpan.FromSeconds(15));
                 }
             });
-            if (_cfg.DesktopMode && !_cfg.AllOff) _desk.Show();
-            BuildTray();
+            Try("desktop view", () => { if (_cfg.DesktopMode && !_cfg.AllOff) _desk.Show(); });
+            Try("tray icon", BuildTray);
             if (e.Args.Contains("--settings")) _main.OpenSettings();
             if (e.Args.Contains("--login")) _main.OpenSpotifyLogin();
             if (e.Args.Contains("--nowelcome")) _main.HideWelcome();
@@ -166,6 +167,11 @@ namespace Glowbeat
             // Adaptive loop: 30 fps while music plays, 4 fps when idle (instead of 60 fps forever).
             _loop = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
             _loop.Tick += Frame; _loop.Start();
+            // watchdog: if the desktop view should be up and is not (a hiccup at startup, Explorer restarting), bring it back
+            var wd = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            wd.Tick += (_, __) => { try { if (_cfg.DesktopMode && !_cfg.AllOff && _desk != null && !_desk.IsVisible) { Note("watchdog: desktop view was missing, showing it"); _desk.Show(); } } catch (Exception ex) { LogError(ex); } };
+            wd.Start();
+            Note("startup complete");
             var fs = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             fs.Tick += (_, __) => { _discord.Update(_cfg.DiscordStatus && !_cfg.AllOff ? _cfg.DiscordAppId : "", _media.Title.Length > 0 ? _media.Title : null, _media.Artist, _media.AlbumTitle, _media.Playing, _media.Position, _media.Duration, _artUrl, _cfg.DiscordButtonUrl, Doing()); _media.PreferredApp = _cfg.MusicApp; _media.Recheck(); _media.Poll(); _onBattery = WF.SystemInformation.PowerStatus.PowerLineStatus == WF.PowerLineStatus.Offline; UpdateVisibility(); }; fs.Start();
             _main.SettingsChanged += ApplySettings;
@@ -265,6 +271,9 @@ namespace Glowbeat
             return _cfg.DesktopMode && !_cfg.AllOff && _desk?.IsVisible == true ? "Desktop mode" : "";
         }
 
+        static void Note(string s) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "perf.log"), $"{DateTime.Now:T} {s}" + Environment.NewLine); } catch { } }
+        /// One part of startup failing must never stop the parts after it.
+        static void Try(string what, Action a) { try { a(); } catch (Exception ex) { Note("startup: " + what + " FAILED: " + ex.Message); LogError(new Exception("startup: " + what, ex)); } }
         static void LogError(Exception ex)
         {
             try
