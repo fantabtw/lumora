@@ -46,6 +46,8 @@ namespace Glowbeat
             Look.Load(_cfg);
             if (e.Args.Contains("--desk")) { Settings.NoSave = true; _cfg.DesktopMode = true; }   // test flag: desktop mode on for this run only, nothing saved
             Note($"starting (desktop mode {(_cfg.DesktopMode ? "on" : "off")}, everything-off {(_cfg.AllOff ? "on" : "off")})");
+            var egAt = Array.IndexOf(e.Args, "--edge");   // test flag: "--edge Palette|Style|Softness|Thickness" turns the edge light on for this run only
+            if (egAt >= 0 && egAt + 1 < e.Args.Length) { Settings.NoSave = true; var p = e.Args[egAt + 1].Split('|'); _cfg.EdgeLight = true; _cfg.LightPalette = p[0]; if (p.Length > 1) _cfg.LightStyle = p[1]; if (p.Length > 2) _cfg.LightSoft = p[2]; if (p.Length > 3) _cfg.Thickness = double.Parse(p[3]); if (p.Length > 4 && p[4] == "overlay") _cfg.DesktopMode = false; }
             _audio = new AudioService(); Try("audio", () => _audio.Start());
             _media = new MediaService();
             _media.Changed += () => Dispatcher.BeginInvoke(() => _player?.Update());
@@ -224,8 +226,10 @@ namespace Glowbeat
             await Each("Lyric size", new[] { ".45", ".7", "1", "1.4", "2" }, v => _cfg.LyricScale = double.Parse(v, System.Globalization.CultureInfo.InvariantCulture), 200); _cfg.LyricScale = .7;
             await Each("Next-line preview / cover above lyrics", new[] { "tt", "ff" }, v => { _cfg.LyricShowNext = v[0] == 't'; _cfg.ShowAlbumBesideLyrics = v[1] == 't'; }, 300);
             _cfg.EdgeLight = true;
-            await Each("Edge light style", EdgeWindow.Styles, v => _cfg.LightStyle = v, 150);
-            await Each("Edge light placement", EdgeWindow.Placements, v => _cfg.LightPlacement = v, 150);
+            await Each("Edge light style", EdgeGlow.Styles, v => _cfg.LightStyle = v, 150);
+            await Each("Edge light colours", EdgeGlow.Palettes, v => _cfg.LightPalette = v, 120);
+            await Each("Edge light placement", EdgeGlow.Placements, v => _cfg.LightPlacement = v, 150);
+            await Each("Edge light speed / reaction / softness", new[] { "Slow|Off|Sharp line", "Fast|Gentle|Soft", "Wild|Strong|Dreamy", "Normal|Normal|Soft" }, v => { var p = v.Split('|'); _cfg.LightSpeed = p[0]; _cfg.LightReact = p[1]; _cfg.LightSoft = p[2]; }, 150);
             _cfg.EdgeLight = false; ApplySettings();
             await Each("Main window layout", new[] { "ff", "tf", "ft", "tt" }, v => { _cfg.ShowCoverFlow = v[0] == 't'; _cfg.ShowLyricsPanel = v[1] == 't'; _main.ApplyLayout(); }, 200);
 
@@ -330,7 +334,7 @@ namespace Glowbeat
             Color ta = _cfg.UseAlbumColors ? _media.ColorA : (Color)ColorConverter.ConvertFromString(_cfg.CustomColorA);
             Color tb = _cfg.UseAlbumColors ? _media.ColorB : (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB);
             _ca = Lerp(_ca, ta, dt * 2); _cb = Lerp(_cb, tb, dt * 2);
-            if (_cfg.EdgeLight) foreach (var w in _edges) if (w.IsVisible) w.Render(_cfg.LightStyle, _cfg.LightPlacement, _ca, _cb, _cfg.Thickness, _cfg.Glow, _energy, _audio.Pulse, _phase);
+            if (_cfg.EdgeLight) foreach (var w in _edges) if (w.IsVisible) w.Glow.Render(_cfg, _ca, _cb, _energy, _audio.Pulse);
             if (_player?.IsVisible == true) _player.Tick(_audio.Pulse);
             _main?.Tick(dt, _audio.Pulse);
             DesktopExtras(dt);

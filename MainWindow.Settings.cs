@@ -301,15 +301,30 @@ namespace Glowbeat
 
             // Edge light
             Section("Edge light", "A glow around your screen that moves with the beat.");
-            Choice("Light style", EdgeWindow.Styles, () => _cfg.LightStyle, v => _cfg.LightStyle = v);
-            Choice("Where the light shows", EdgeWindow.Placements, () => _cfg.LightPlacement, v => _cfg.LightPlacement = v);
-            Choice("Thickness", new[] { "Thin", "Medium", "Thick", "Huge" },
-                () => _cfg.Thickness switch { <= 7 => "Thin", <= 14 => "Medium", <= 24 => "Thick", _ => "Huge" },
-                v => _cfg.Thickness = v switch { "Thin" => 7, "Medium" => 14, "Thick" => 24, _ => 40 });
-            Choice("Glow", new[] { "Subtle", "Normal", "Intense" },
-                () => _cfg.Glow < .6 ? "Subtle" : _cfg.Glow < .95 ? "Normal" : "Intense",
-                v => _cfg.Glow = v switch { "Subtle" => .45, "Normal" => .8, _ => 1.0 });
-            Choice("Colours", new[] { "From album art", "Custom" }, () => _cfg.UseAlbumColors ? "From album art" : "Custom",
+            Toggle("Edge light", "Turn the glow on or off.", () => _cfg.EdgeLight, v => _cfg.EdgeLight = v);
+            Choice("Motion", EdgeGlow.Styles, () => _cfg.LightStyle, v => _cfg.LightStyle = v, "Flow: colours travel around the screen. Breathe: slow in and out. Strobe: flashes on the beat. Calm: barely moves. Still: no movement.");
+            Choice("Light colours", EdgeGlow.Palettes, () => _cfg.LightPalette, v => _cfg.LightPalette = v, "App colours follows the song's cover (or your accent colours). Custom uses the three colours below.");
+            void PickLight(string name, Func<string> get, Action<string> set) => Button(name, "Used when Light colours is set to Custom. Now: " + get(), "Choose", () =>
+            {
+                Color cur; try { cur = (Color)ColorConverter.ConvertFromString(get()); } catch { cur = Colors.White; }
+                using var d = new WF.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(cur.R, cur.G, cur.B) };
+                if (d.ShowDialog() != WF.DialogResult.OK) return;
+                set($"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}"); _cfg.LightPalette = "Custom"; Changed(); Fill();
+            });
+            PickLight("Custom colour 1", () => _cfg.LightColorA, v => _cfg.LightColorA = v);
+            PickLight("Custom colour 2", () => _cfg.LightColorB, v => _cfg.LightColorB = v);
+            PickLight("Custom colour 3", () => _cfg.LightColorC, v => _cfg.LightColorC = v);
+            Choice("Speed", EdgeGlow.Speeds, () => _cfg.LightSpeed, v => _cfg.LightSpeed = v, "How fast the colours move.");
+            Choice("Reacts to the beat", EdgeGlow.Reactions, () => _cfg.LightReact, v => _cfg.LightReact = v, "Off keeps a steady glow that ignores the music.");
+            Choice("Softness", EdgeGlow.Softness, () => _cfg.LightSoft, v => _cfg.LightSoft = v, "Sharp line: a crisp neon border. Dreamy: a wide, hazy glow.");
+            Choice("Where the light shows", EdgeGlow.Placements, () => _cfg.LightPlacement, v => _cfg.LightPlacement = v);
+            Choice("Thickness", new[] { "Hairline", "Thin", "Medium", "Thick", "Huge" },
+                () => _cfg.Thickness switch { <= 4 => "Hairline", <= 7 => "Thin", <= 14 => "Medium", <= 24 => "Thick", _ => "Huge" },
+                v => _cfg.Thickness = v switch { "Hairline" => 4, "Thin" => 7, "Medium" => 14, "Thick" => 24, _ => 40 });
+            Choice("Brightness", new[] { "Faint", "Subtle", "Normal", "Intense", "Max" },
+                () => _cfg.Glow < .35 ? "Faint" : _cfg.Glow < .6 ? "Subtle" : _cfg.Glow < .95 ? "Normal" : _cfg.Glow < 1.1 ? "Intense" : "Max",
+                v => _cfg.Glow = v switch { "Faint" => .25, "Subtle" => .45, "Normal" => .8, "Intense" => 1.0, _ => 1.2 });
+            Choice("App colours", new[] { "From album art", "Custom" }, () => _cfg.UseAlbumColors ? "From album art" : "Custom",
                 v => { if (v == "Custom") PickColors(); else _cfg.UseAlbumColors = true; });
             Toggle("Only on the desktop", "Light shows only when no app is in front.", () => _cfg.LightOnlyOnDesktop, v => _cfg.LightOnlyOnDesktop = v);
             int n = 1;

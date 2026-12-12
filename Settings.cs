@@ -65,7 +65,14 @@ namespace Glowbeat
         public string SpotifyClientId { get; set; }
         public string SpotifyRefresh { get; set; }
         public int SpotifyScopeVersion { get; set; } = 1;
-        public string LightStyle { get; set; } = "Classic";
+        public string LightStyle { get; set; } = "Flow";          // how it moves: Flow, Breathe, Strobe, Calm, Still
+        public string LightPalette { get; set; } = "App colours"; // its colours (EdgeGlow.Palettes)
+        public string LightSpeed { get; set; } = "Normal";
+        public string LightReact { get; set; } = "Normal";        // how hard it reacts to the beat
+        public string LightSoft { get; set; } = "Soft";
+        public string LightColorA { get; set; } = "#FF4FD8";
+        public string LightColorB { get; set; } = "#4FC3FF";
+        public string LightColorC { get; set; } = "#9B5CFF";
         public string LightPlacement { get; set; } = "All edges";
         public bool LightOnlyOnDesktop { get; set; } = false;
         public bool OptimizedMode { get; set; } = false;
@@ -96,6 +103,14 @@ namespace Glowbeat
             catch { }
             try { if (File.Exists(PathFile)) {
                     var st = JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathFile), Opts) ?? new();
+                    if (st.SettingsVersion < 9)
+                    {   // the edge light's old styles mixed motion and colour: split them
+                        (st.LightStyle, st.LightPalette) = st.LightStyle switch
+                        {
+                            "Rainbow" => ("Flow", "Rainbow"), "Fire" => ("Flow", "Fire"), "Ice" => ("Flow", "Ice"), "Sunset" => ("Flow", "Sunset"), "Aurora" => ("Flow", "Aurora"),
+                            "Breathe" => ("Breathe", "App colours"), "Strobe" => ("Strobe", "App colours"), "Calm" => ("Calm", "App colours"), "Duo" => ("Still", "App colours"), _ => ("Flow", "App colours")
+                        };
+                    }
                     if (st.SettingsVersion < 8) st.CoverFit = "Balanced";   // fills the screen with only a little crop and a little widening
                     if (st.SettingsVersion < 6) st.LyricShowNext = false;   // only the line being sung, by default
                     if (st.SettingsVersion < 5) st.ShowAlbumBesideLyrics = false;   // the small cover above the words looked like a smudge
@@ -104,11 +119,11 @@ namespace Glowbeat
                     if (st.SettingsVersion < 2) { st.SettingsVersion = 3; }   // new, better default backdrop
                     if (string.IsNullOrWhiteSpace(st.DiscordAppId)) st.DiscordAppId = new Settings().DiscordAppId;
                     if (string.IsNullOrWhiteSpace(st.DiscordButtonUrl) || st.DiscordButtonUrl.Contains("github.com/fantabtw/lumora")) st.DiscordButtonUrl = DownloadPage;   // the website replaced the GitHub page
-                    st.SettingsVersion = 8;
+                    st.SettingsVersion = 9;
                     return st;
                 } }
             catch { }
-            return new Settings { SettingsVersion = 8 };
+            return new Settings { SettingsVersion = 9 };
         }
 
         /// Demo mode (--fresh): behave like a brand-new install and never write to disk.

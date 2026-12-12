@@ -80,7 +80,7 @@ namespace Glowbeat
             vp.Children.Add(new System.Windows.Media.Media3D.ModelVisual3D { Content = new System.Windows.Media.Media3D.AmbientLight(Colors.White) });
             return vp;
         }
-        readonly Rectangle[] _edges = new Rectangle[4]; readonly GradientStop[][] _edgeStops = new GradientStop[4][];
+        readonly EdgeGlow _glow = new() { Visibility = Visibility.Collapsed };
 
         /// Queue, song cards, likes and "play this" come from Spotify's login, so they only apply while Spotify is the app playing.
         bool SpotifyOn => _sp?.Connected == true && _m.IsSpotify;
@@ -115,15 +115,7 @@ namespace Glowbeat
             _shade.Fill = Brushes.Black; root.Children.Add(_shade);
             _dim.Fill = new RadialGradientBrush(Color.FromArgb(70, 0, 0, 0), Color.FromArgb(190, 0, 0, 0)) { RadiusX = .9, RadiusY = .9 }; root.Children.Add(_dim);
             root.Children.Add(new Viewbox { Child = _stage, Stretch = Stretch.Uniform });
-            var dirs = new[] { (new Point(0, 0), new Point(0, 1), VerticalAlignment.Top, HorizontalAlignment.Stretch), (new Point(0, 1), new Point(0, 0), VerticalAlignment.Bottom, HorizontalAlignment.Stretch),
-                               (new Point(0, 0), new Point(1, 0), VerticalAlignment.Stretch, HorizontalAlignment.Left), (new Point(1, 0), new Point(0, 0), VerticalAlignment.Stretch, HorizontalAlignment.Right) };
-            for (int i = 0; i < 4; i++)
-            {
-                _edgeStops[i] = new[] { new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.Transparent, .3), new GradientStop(Colors.Transparent, 1) };
-                _edges[i] = new Rectangle { IsHitTestVisible = false, VerticalAlignment = dirs[i].Item3, HorizontalAlignment = dirs[i].Item4,
-                    Fill = new LinearGradientBrush(new GradientStopCollection(_edgeStops[i]), dirs[i].Item1, dirs[i].Item2) };
-                root.Children.Add(_edges[i]);
-            }
+            root.Children.Add(_glow);
             Content = root;
             BuildStage();
             var st = new TransformGroup(); st.Children.Add(_stageScale); st.Children.Add(_stageMove);
@@ -700,18 +692,12 @@ namespace Glowbeat
 
         // ---------- per frame ----------
         /// Edge light drawn on the desktop itself (behind your apps) while in desktop mode.
-        void EdgeLight(double energy)
+        void EdgeLight(double energy, double pulse)
         {
             bool on = _cfg.EdgeLight && (_m.Playing || energy > .01);
+            _glow.Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (!on) return;
             Color b = _cfg.UseAlbumColors ? _m.ColorB : (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB);
-            double t = _cfg.Thickness * (0.55 + energy * 1.6) * 3, op = Math.Clamp(_cfg.Glow * (0.3 + energy * 0.9), 0, 1);
-            for (int i = 0; i < 4; i++)
-            {
-                _edges[i].Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (!on) continue;
-                var c = i % 2 == 0 ? _a : b;
-                _edgeStops[i][0].Color = Color.FromArgb((byte)(255 * op), c.R, c.G, c.B); _edgeStops[i][1].Color = Color.FromArgb((byte)(100 * op), c.R, c.G, c.B); _edgeStops[i][2].Color = Color.FromArgb(0, c.R, c.G, c.B);
-                if (i < 2) _edges[i].Height = t; else _edges[i].Width = t;
-            }
+            _glow.Render(_cfg, _a, b, energy, pulse);
         }
 
         public void Tick(double dt, double pulse, bool low, double energy = 0)
@@ -728,7 +714,7 @@ namespace Glowbeat
                     SinkToBottom();
                 }
             }
-            EdgeLight(energy);
+            EdgeLight(energy, pulse);
             var now = DateTime.Now;
             if (now.Second != _lastSec)
             {
