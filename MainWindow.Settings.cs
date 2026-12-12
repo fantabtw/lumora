@@ -96,15 +96,16 @@ namespace Glowbeat
             if (_welcome.Visibility == Visibility.Visible) return "Setting up Lumora";
             if (_settings.Visibility == Visibility.Visible) return "Browsing settings";
             if (_search.Text.Trim().Length > 0) return "Searching for songs";
+            if (LibraryOpen || (_results.Visibility == Visibility.Visible && (_drop == "playlists" || _drop == "list"))) return "Browsing playlists";
             return _tab switch { "Queue" => "Browsing the queue", "Playlists" => "Browsing playlists", "Songs" => "Browsing songs", _ => "Browsing Lumora" };
         }
         public void OpenSettings() { if (_settings.Visibility != Visibility.Visible) ToggleSettings(); }
         void ToggleSettings()
         {
             bool show = _settings.Visibility != Visibility.Visible;
-            if (show) Fill();
+            if (show) { Fill(); CloseLibrary(); }
             _settings.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            _results.Visibility = Visibility.Collapsed;
+            _results.Visibility = Visibility.Collapsed; _drop = "";
         }
 
         void Changed() { _cfg.Save(); SettingsChanged?.Invoke(); ApplyLayout(); }

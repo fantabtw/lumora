@@ -12,7 +12,7 @@ namespace Glowbeat
 {
     /// Official Spotify Web API (PKCE login, no secret). Lets Lumora start albums/songs inside Spotify.
     /// Playback control requires Spotify Premium.
-    public record SpItem(string Name, string Sub, string Uri, string Art, string Id);
+    public record SpItem(string Name, string Sub, string Uri, string Art, string Id, int Ms = 0);
 
     public class SpotifyApi
     {
@@ -125,7 +125,7 @@ namespace Glowbeat
             return null;
         }
         static string Artists(JsonElement e) => e.TryGetProperty("artists", out var a) ? string.Join(", ", a.EnumerateArray().Select(x => x.GetProperty("name").GetString())) : "";
-        static SpItem TrackItem(JsonElement t) => new(t.GetProperty("name").GetString(), Artists(t), t.GetProperty("uri").GetString(), Img(t), t.TryGetProperty("id", out var id) ? id.GetString() : null);
+        static SpItem TrackItem(JsonElement t) => new(t.GetProperty("name").GetString(), Artists(t), t.GetProperty("uri").GetString(), Img(t), t.TryGetProperty("id", out var id) ? id.GetString() : null, t.TryGetProperty("duration_ms", out var dms) && dms.ValueKind == JsonValueKind.Number ? dms.GetInt32() : 0);
 
         async Task<JsonElement?> GetJson(string path)
         {
@@ -256,6 +256,31 @@ namespace Glowbeat
             if (j?.TryGetProperty("tracks", out var tr) == true) foreach (var t in tr.GetProperty("items").EnumerateArray()) list.Add(TrackItem(t));
             return list;
         }
+
+        /// One search across songs, artists and playlists.
+        public async Task<(System.Collections.Generic.List<SpItem> songs, System.Collections.Generic.List<SpItem> artists, System.Collections.Generic.List<SpItem> playlists)> SearchAll(string q)
+        {
+            var songs = new System.Collections.Generic.List<SpItem>(); var artists = new System.Collections.Generic.List<SpItem>(); var lists = new System.Collections.Generic.List<SpItem>();
+            var j = await GetJson($"search?type=track,artist,playlist&limit=6&q={Uri.EscapeDataString(q)}");
+            if (j == null) return (songs, artists, lists);
+            System.Collections.Generic.IEnumerable<JsonElement> Items(string kind) =>
+                j.Value.TryGetProperty(kind, out var k) && k.TryGetProperty("items", out var it) && it.ValueKind == JsonValueKind.Array ? it.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).ToList() : new System.Collections.Generic.List<JsonElement>();
+            foreach (var t in Items("tracks")) try { songs.Add(TrackItem(t)); } catch { }
+            foreach (var a in Items("artists")) try { artists.Add(new(a.GetProperty("name").GetString(), "Artist", a.GetProperty("uri").GetString(), Img(a), a.GetProperty("id").GetString())); } catch { }
+            foreach (var pl in Items("playlists")) try { lists.Add(new(pl.GetProperty("name").GetString(), "Playlist" + (pl.TryGetProperty("owner", out var o) && o.TryGetProperty("display_name", out var dn) && dn.ValueKind == JsonValueKind.String ? " · " + dn.GetString() : ""), pl.GetProperty("uri").GetString(), Img(pl), pl.GetProperty("id").GetString())); } catch { }
+            return (songs, artists.Take(4).ToList(), lists.Take(4).ToList());
+        }
+
+        public async Task<System.Collections.Generic.List<SpItem>> ArtistTopTracks(string id)
+        {
+            var list = new System.Collections.Generic.List<SpItem>();
+            var j = await GetJson($"artists/{id}/top-tracks?market=from_token");
+            if (j?.TryGetProperty("tracks", out var tr) == true) foreach (var t in tr.EnumerateArray()) try { list.Add(TrackItem(t)); } catch { }
+            return list;
+        }
+
+        /// Plays these songs in order (used for lists that have no playlist address of their own, like Liked Songs).
+        public Task<string> PlayList(System.Collections.Generic.IEnumerable<string> uris) => Play(JsonSerializer.Serialize(new { uris = uris.Where(x => !string.IsNullOrEmpty(x)).Take(60).ToArray() }));
 
         public void Disconnect() { _cfg.SpotifyRefresh = null; _token = null; _cfg.Save(); }
 

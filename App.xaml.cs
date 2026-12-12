@@ -65,6 +65,7 @@ namespace Glowbeat
             {
                 OpenSettings = () => { ShowMain(); _main.OpenSettings(); },
                 OpenSearch = () => { ShowMain(); _main.FocusSearch(); },
+                OpenPlaylists = () => { ShowMain(); _main.ShowLibrary(); },
                 ExitDesktop = () => { _cfg.DesktopMode = false; ApplySettings(); ShowMain(); _main.Toast("Desktop mode is off. Turn it back on in Settings or the tray menu."); },
                 ToggleLyrics = () => { _cfg.DesktopLyrics = !_cfg.DesktopLyrics; _cfg.Save(); }
             };
@@ -85,6 +86,7 @@ namespace Glowbeat
             if (e.Args.Contains("--nowelcome")) _main.HideWelcome();
             var wAt = Array.IndexOf(e.Args, "--welcome"); if (wAt >= 0 && wAt + 1 < e.Args.Length && int.TryParse(e.Args[wAt + 1], out var wPage)) _main.ShowWelcomePage(wPage);
             if (e.Args.Contains("--search")) _main.TestSearch("drake");
+            if (e.Args.Contains("--playlists")) { Settings.NoSave = true; _main.ShowLibrary(); }
             if (e.Args.Contains("--selftest"))
             {
                 var tt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };

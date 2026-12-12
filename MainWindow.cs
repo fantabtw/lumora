@@ -45,6 +45,7 @@ namespace Glowbeat
         readonly TextBox _search = new();
         readonly Border _results = new() { Visibility = Visibility.Collapsed };
         readonly StackPanel _resultList = new();
+        Button _plBtn; bool _searchTyped;
         readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(350) };
         Color _a = Color.FromRgb(255, 79, 216), _b = Color.FromRgb(79, 195, 255);
 
@@ -99,12 +100,17 @@ namespace Glowbeat
             var ph = T(14, FontWeights.Normal, 110); ph.Text = "Search songs and artists"; ph.IsHitTestVisible = false; ph.VerticalAlignment = VerticalAlignment.Center; ph.Margin = new Thickness(40, 0, 0, 0);
             sg.Children.Add(ph); sg.Children.Add(_search);
             _search.TextChanged += (_, __) => { ph.Visibility = _search.Text.Length > 0 ? Visibility.Hidden : Visibility.Visible; _searchDelay.Stop(); _searchDelay.Start(); };
-            _search.KeyDown += (_, e) => { if (e.Key == Key.Escape) { _search.Text = ""; _results.Visibility = Visibility.Collapsed; } };
+            _search.KeyDown += (_, e) => { if (e.Key == Key.Escape) { CloseDrop(); Keyboard.ClearFocus(); } };
+            _search.PreviewMouseLeftButtonUp += (_, __) => { if (_search.Text.Trim().Length < 2 && _results.Visibility != Visibility.Visible) ShowHome(); };
+            ph.Text = "Search songs, artists and playlists";
+            // a click anywhere else closes the drop-down
+            PreviewMouseDown += (_, __) => { if (_results.Visibility == Visibility.Visible && !_results.IsMouseOver && !sb.IsMouseOver && _plBtn?.IsMouseOver != true) { _results.Visibility = Visibility.Collapsed; _drop = ""; } };
             _searchDelay.Tick += async (_, __) => { _searchDelay.Stop(); await RunSearch(); };
             top.Children.Add(sb);
 
             var winBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(winBtns, 2);
+            _plBtn = Icon("\uE8FD", 14, () => { if (LibraryOpen) CloseLibrary(); else ShowLibrary(); }, 40); _plBtn.ToolTip = "Your Spotify playlists"; winBtns.Children.Add(_plBtn);
             winBtns.Children.Add(Icon("", 14, ToggleSettings, 40));
             winBtns.Children.Add(Icon("", 11, () => WindowState = WindowState.Minimized, 40));
             winBtns.Children.Add(Icon("", 11, ToggleMax, 40));
@@ -180,6 +186,7 @@ namespace Glowbeat
             Grid.SetRowSpan(_toastBox, 2); root.Children.Add(_toastBox);
 
             BuildSettings(root);
+            BuildLibrary(root);
             BuildWelcome(root);
             Content = shell;
             _m.Changed += () => Dispatcher.BeginInvoke(Refresh);
@@ -298,7 +305,8 @@ namespace Glowbeat
         async Task RunSearch()
         {
             var q = _search.Text.Trim();
-            if (q.Length < 2) { _results.Visibility = Visibility.Collapsed; return; }
+            if (q.Length < 2) { if (_drop == "search" || _drop == "") { _results.Visibility = Visibility.Collapsed; _drop = ""; if (_search.IsKeyboardFocused && _searchTyped) ShowHome(); } _searchTyped = false; return; }
+            _searchTyped = true;
             if (Spotify?.Connected == true) { await RunSpotifySearch(q); return; }
             var tracks = await OnlineData.Search(q);
             if (q != _search.Text.Trim()) return;

@@ -159,23 +159,137 @@ namespace Glowbeat
             return bg;
         }
 
+        // ---------- the drop-down under the search box: search results, recent searches, playlists ----------
+        string _drop = "";   // what it is showing: "", search, home, playlists, list
+        List<SpItem> _plCache; DateTime _plAt;
+        void DropLabel(string text) { var h = T(11, FontWeights.SemiBold, 140); h.Text = text.ToUpperInvariant(); h.Margin = new Thickness(10, 10, 0, 4); _resultList.Children.Add(h); }
+        void DropNote(string text) { var h = T(12, FontWeights.Normal, 130); h.Text = text; h.TextWrapping = TextWrapping.Wrap; h.TextTrimming = TextTrimming.None; h.Margin = new Thickness(10, 8, 10, 6); _resultList.Children.Add(h); }
+        void OpenDrop(string kind) { _drop = kind; _results.Visibility = Visibility.Visible; (_results.Child as ScrollViewer)?.ScrollToTop(); }
+        void CloseDrop(bool clearText = true) { _drop = ""; _results.Visibility = Visibility.Collapsed; if (clearText && _search.Text.Length > 0) _search.Text = ""; }
+        void Remember(string q)
+        {
+            q = (q ?? "").Trim(); if (q.Length < 2) return;
+            _cfg.RecentSearches.RemoveAll(x => string.Equals(x, q, StringComparison.OrdinalIgnoreCase)); _cfg.RecentSearches.Insert(0, q);
+            if (_cfg.RecentSearches.Count > 8) _cfg.RecentSearches.RemoveRange(8, _cfg.RecentSearches.Count - 8);
+            _cfg.Save();
+        }
+        async Task<List<SpItem>> MyPlaylists()
+        {
+            if (_plCache == null || (DateTime.UtcNow - _plAt).TotalMinutes > 5) { try { _plCache = await Spotify.Playlists(); _plAt = DateTime.UtcNow; } catch { _plCache ??= new(); } }
+            return _plCache;
+        }
+
         async Task RunSpotifySearch(string q)
         {
-            var items = await Spotify.SearchTracks(q);
+            var (songs, artists, lists) = await Spotify.SearchAll(q);
             if (q != _search.Text.Trim()) return;
             _resultList.Children.Clear();
-            foreach (var it in items)
+            if (songs.Count > 0) DropLabel("Songs");
+            foreach (var it in songs)
             {
                 var item = it;
+                _resultList.Children.Add(Row(item.Name, item.Sub, item.Art, async () => { Remember(q); CloseDrop(); var e = await Spotify.PlayUri(item.Uri); Toast(e ?? $"Playing {item.Name}"); }, item.Uri));
+            }
+            if (artists.Count > 0) DropLabel("Artists");
+            foreach (var it in artists) { var a = it; _resultList.Children.Add(Row(a.Name, "Artist", a.Art, () => { Remember(q); ShowArtist(a); }, null, "\uE77B")); }
+            if (lists.Count > 0) DropLabel("Playlists");
+            foreach (var it in lists) { var pl = it; _resultList.Children.Add(Row(pl.Name, pl.Sub, pl.Art, () => { Remember(q); CloseDrop(); ShowInLibrary(pl); }, null, "\uE8FD")); }
+            bool any = songs.Count + artists.Count + lists.Count > 0;
+            if (any) DropNote("Click to play or open · right-click a song to add it to the queue"); else DropNote("Nothing found for that.");
+            OpenDrop("search");
+        }
+
+        /// Clicking the empty search box: what you searched for lately, and your playlists.
+        async void ShowHome()
+        {
+            if (Spotify?.Connected != true || _search.Text.Trim().Length >= 2) return;
+            _drop = "home";
+            var lists = await MyPlaylists();
+            if (_drop != "home" || _search.Text.Trim().Length >= 2) return;
+            _resultList.Children.Clear();
+            if (_cfg.RecentSearches.Count > 0)
+            {
+                DropLabel("Recent searches");
+                foreach (var r in _cfg.RecentSearches.Take(5)) { var q = r; _resultList.Children.Add(Row(q, "Search again", null, () => { _search.Text = q; _search.CaretIndex = q.Length; _search.Focus(); }, null, "\uE81C")); }
+            }
+            if (lists.Count > 0)
+            {
+                DropLabel("Your playlists");
+                foreach (var it in lists.Take(6)) { var pl = it; _resultList.Children.Add(Row(pl.Name, pl.Sub, pl.Art, () => { CloseDrop(); ShowInLibrary(pl); }, null, pl.Uri == "liked" ? "\uEB52" : "\uE8FD")); }
+                _resultList.Children.Add(Row("Open your library", $"{lists.Count} playlists", null, () => { CloseDrop(); ShowLibrary(); }, null, "\uE8FD"));
+            }
+            if (_resultList.Children.Count > 0) OpenDrop("home");
+        }
+
+        /// The playlists button: everything in your Spotify library.
+        public async void ShowPlaylists()
+        {
+            if (!NeedSpotify()) return;
+            _resultList.Children.Clear(); DropLabel("Your playlists"); DropNote("Loading…"); OpenDrop("playlists");
+            var lists = await MyPlaylists();
+            if (_drop != "playlists") return;
+            _resultList.Children.Clear(); DropLabel("Your playlists");
+            foreach (var it in lists) { var pl = it; _resultList.Children.Add(Row(pl.Name, pl.Sub, pl.Art, () => ShowList(pl, true), null, pl.Uri == "liked" ? "\uEB52" : "\uE8FD")); }
+            if (lists.Count == 0) DropNote("No playlists found in your Spotify library.");
+        }
+
+        /// One playlist opened inside the drop-down: play it, shuffle it, or pick a song.
+        async void ShowList(SpItem pl, bool mine)
+        {
+            bool liked = pl.Uri == "liked";
+            void Head()
+            {
+                _resultList.Children.Clear();
+                _resultList.Children.Add(Row("Back", mine ? "Your playlists" : "Search results", null, () => { if (mine) ShowPlaylists(); else { _searchDelay.Stop(); _searchDelay.Start(); } }, null, "\uE72B"));
+                DropLabel(pl.Name);
+            }
+            Head(); DropNote("Loading songs…"); OpenDrop("list"); var mark = pl.Uri + pl.Id; _listMark = mark;
+            List<SpItem> items; try { items = liked ? await Spotify.LikedSongs() : await Spotify.PlaylistTracks(pl.Id); } catch { items = new(); }
+            if (_drop != "list" || _listMark != mark) return;
+            Head();
+            var uris = items.Select(x => x.Uri).ToList();
+            var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 2, 0, 8) };
+            var play = Chip("\u25B6  Play", async () => { CloseDrop(); var e = liked ? await Spotify.PlayList(uris) : await Spotify.PlayContext(pl.Uri); Toast(e ?? $"Playing {pl.Name}"); }, true); Mark(play, true, _a);
+            var shuf = Chip("Shuffle", async () =>
+            {
+                CloseDrop(); await Spotify.SetShuffle(true);
+                var e = liked ? await Spotify.PlayList(uris.OrderBy(_ => Guid.NewGuid())) : await Spotify.PlayContext(pl.Uri);
+                Toast(e ?? $"Shuffling {pl.Name}"); RefreshState();
+            }, true);
+            shuf.Margin = new Thickness(8, 0, 0, 0); bar.Children.Add(play); bar.Children.Add(shuf); _resultList.Children.Add(bar);
+            if (items.Count == 0) { DropNote("This playlist has no songs Lumora can read."); return; }
+            for (int n = 0; n < items.Count; n++)
+            {
+                var item = items[n]; int at = n;
                 _resultList.Children.Add(Row(item.Name, item.Sub, item.Art, async () =>
                 {
-                    _results.Visibility = Visibility.Collapsed; _search.Text = "";
-                    var e = await Spotify.PlayUri(item.Uri); Toast(e ?? $"Playing {item.Name}");
-                }, item.Uri));
+                    CloseDrop();
+                    var e = liked ? await Spotify.PlayList(uris.Skip(at)) : await Spotify.PlayContext(pl.Uri, item.Uri);
+                    Toast(e ?? $"Playing {item.Name}");
+                }, item.Uri, null, item.Name == _m.Title));
             }
-            var hint = T(11, FontWeights.Normal, 120); hint.Text = "Click to play · right-click to add to queue"; hint.Margin = new Thickness(10, 6, 0, 4);
-            if (items.Count > 0) _resultList.Children.Add(hint);
-            _results.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        string _listMark = "";
+
+        /// An artist opened inside the drop-down: their most played songs.
+        async void ShowArtist(SpItem a)
+        {
+            void Head() { _resultList.Children.Clear(); _resultList.Children.Add(Row("Back", "Search results", null, () => { _searchDelay.Stop(); _searchDelay.Start(); }, null, "\uE72B")); DropLabel(a.Name); }
+            Head(); DropNote("Loading songs…"); OpenDrop("list"); var mark = a.Uri; _listMark = mark;
+            List<SpItem> items; try { items = await Spotify.ArtistTopTracks(a.Id); } catch { items = new(); }
+            if (_drop != "list" || _listMark != mark) return;
+            Head();
+            var uris = items.Select(x => x.Uri).ToList();
+            var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 2, 0, 8) };
+            var play = Chip("\u25B6  Play artist", async () => { CloseDrop(); var e = await Spotify.PlayContext(a.Uri); Toast(e ?? $"Playing {a.Name}"); }, true); Mark(play, true, _a);
+            bar.Children.Add(play); _resultList.Children.Add(bar);
+            if (items.Count == 0) { DropNote("Couldn't load this artist's songs."); return; }
+            DropLabel("Popular");
+            for (int n = 0; n < items.Count; n++)
+            {
+                var item = items[n]; int at = n;
+                _resultList.Children.Add(Row(item.Name, item.Sub, item.Art, async () => { CloseDrop(); var e = await Spotify.PlayList(uris.Skip(at)); Toast(e ?? $"Playing {item.Name}"); }, item.Uri));
+            }
         }
 
         // ---------- lyric timing ----------

@@ -19,7 +19,7 @@ namespace Glowbeat
     public class DesktopWindow : Window
     {
         readonly MediaService _m; readonly Settings _cfg; readonly SpotifyApi _sp;
-        public Action OpenSettings, OpenSearch, ExitDesktop, ToggleLyrics;
+        public Action OpenSettings, OpenSearch, OpenPlaylists, ExitDesktop, ToggleLyrics;
         static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
         static readonly FontFamily Ui = new("Segoe UI Variable Display, Segoe UI");
 
@@ -216,13 +216,13 @@ namespace Glowbeat
 
             Place(_dots, 548, 800);
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var (glyph, act, tip) in new (string, Action, string)[] { ("", () => OpenSearch?.Invoke(), "Search"), ("", () => OpenSettings?.Invoke(), "Settings"), ("", () => ExitDesktop?.Invoke(), "Leave desktop mode") })
+            foreach (var (glyph, act, tip) in new (string, Action, string)[] { ("", () => OpenSearch?.Invoke(), "Search"), ("\uE8FD", () => OpenPlaylists?.Invoke(), "Playlists"), ("", () => OpenSettings?.Invoke(), "Settings"), ("", () => ExitDesktop?.Invoke(), "Leave desktop mode") })
             {
                 var tb = IconBtn(glyph, 14, act, 40); tb.Margin = new Thickness(4, 0, 4, 0); tb.ToolTip = tip;
                 tools.Children.Add(Fx.Spotlight(Look.Panel(tb), .8));
             }
-            tools.ToolTip = "Search  ·  Settings  ·  Leave desktop mode";
-            Place(tools, 1228, 782);
+            tools.ToolTip = "Search  ·  Playlists  ·  Settings  ·  Leave desktop mode";
+            Place(tools, 1180, 782);
 
             // pill player bar
             var bar = GlassBox(34); bar.Width = 850; bar.Height = 68; bar.Padding = new Thickness(16, 0, 16, 0);
