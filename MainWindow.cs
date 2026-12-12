@@ -228,7 +228,7 @@ namespace Glowbeat
                 _songKey = key; UpdateOffsetLabel(); RefreshState();
                 if (_tab == "Queue") SelectTab("Queue");
                 _lines = new(); _active = -1; ShowLyrics(null);
-                var got = await OnlineData.Lyrics(_m.Title, _m.Artist, _m.Duration.TotalSeconds);
+                List<LyricLine> got = null; try { got = await OnlineData.Lyrics(_m.Title, _m.Artist, _m.Duration.TotalSeconds); } catch (Exception ex) { OnlineData.Net("lyrics", ex); }
                 if (key == _songKey) { _lines = got; ShowLyrics(got); }
             }
             var ak = _m.Artist + "|" + _m.AlbumTitle;
@@ -246,19 +246,19 @@ namespace Glowbeat
             (a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase));
 
         /// Current album sits in the middle; the artist's other albums stand angled off to its left (newest nearest).
-        void BuildFlow(List<Album> albums)
+        async void BuildFlow(List<Album> albums)
         {
+            var want = _artistKey;
             var cur = albums.FirstOrDefault(a => SameAlbum(a.Name, _m.AlbumTitle)) ?? new Album(_m.AlbumTitle, _m.Artist, null, "");
             var others = albums.Where(a => a != cur).Take(10).ToList();
             others.Reverse();
-            _albums = others; _albums.Add(cur);
+            var list = others; list.Add(cur);
+            var fallback = _m.Art;
+            var pics = await Task.WhenAll(list.Select(al => OnlineData.Picture(al.ArtUrl, 360)));
+            if (want != _artistKey) return;   // the song changed while the covers were downloading
+            _albums = list;
             var imgs = new List<ImageSource>();
-            foreach (var al in _albums)
-            {
-                if (string.IsNullOrEmpty(al.ArtUrl)) { imgs.Add(_m.Art); continue; }
-                var bi = new BitmapImage(); bi.BeginInit(); bi.UriSource = new Uri(al.ArtUrl); bi.DecodePixelWidth = 360; bi.CacheOption = BitmapCacheOption.OnLoad; bi.EndInit();
-                imgs.Add(bi);
-            }
+            for (int i = 0; i < list.Count; i++) imgs.Add(pics[i] ?? (list[i] == cur ? fallback : null));
             _flow.SetCovers(imgs, _albums.Count - 1);
             _flow.SetGlow(_a);
         }
@@ -307,7 +307,7 @@ namespace Glowbeat
             {
                 var row = new Grid { Height = 56, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(2) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) }); row.ColumnDefinitions.Add(new ColumnDefinition());
-                var art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(8), Background = Uri.IsWellFormedUriString(t.ArtUrl, UriKind.Absolute) ? new ImageBrush(new BitmapImage(new Uri(t.ArtUrl))) : W(20) };
+                var art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(8), Background = Uri.IsWellFormedUriString(t.ArtUrl, UriKind.Absolute) ? OnlineData.WebBrush(t.ArtUrl, 96) : W(20) };
                 row.Children.Add(art);
                 var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(txt, 1);
                 var n = T(14, FontWeights.SemiBold); n.Text = t.Name; var ar = T(12, FontWeights.Normal, 150); ar.Text = $"{t.Artist}  ·  {t.Album}";

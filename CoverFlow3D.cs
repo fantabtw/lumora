@@ -148,6 +148,7 @@ namespace Glowbeat
             _haloBrush.GradientStops[1].Color = Color.FromArgb(0, c.R, c.G, c.B);
         }
 
+        public string Debug() => $"items={_items.Count} scene={_scene.Children.Count} pos={_pos} target={_target} hover={_hover} size={ActualWidth:0}x{ActualHeight:0} vis={IsVisible} op={Opacity} hov0={(_items.Count > 0 ? _items[^1].Hover : -9)} x={(_items.Count > 0 ? _items[^1].Move.OffsetX : -9)} z={(_items.Count > 0 ? _items[^1].Move.OffsetZ : -9)}";
         /// returns true while animating
         public bool Tick(double dt, double pulse)
         {

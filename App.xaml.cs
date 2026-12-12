@@ -45,6 +45,7 @@ namespace Glowbeat
             var mvAt = Array.IndexOf(e.Args, "--mvtest"); if (mvAt >= 0 && mvAt + 1 < e.Args.Length) DesktopWindow.TestVideo = e.Args[mvAt + 1];
             Look.Load(_cfg);
             if (e.Args.Contains("--desk")) { Settings.NoSave = true; _cfg.DesktopMode = true; }   // test flag: desktop mode on for this run only, nothing saved
+            try { var sf = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "settings.json"); Note($"settings: {sf} exists={System.IO.File.Exists(sf)} bytes={(System.IO.File.Exists(sf) ? new System.IO.FileInfo(sf).Length : -1)} coverflow={_cfg.ShowCoverFlow} onboarded={_cfg.Onboarded} version={_cfg.SettingsVersion} loadError={Settings.LoadError}"); } catch { }
             Note($"starting (desktop mode {(_cfg.DesktopMode ? "on" : "off")}, everything-off {(_cfg.AllOff ? "on" : "off")})");
             var egAt = Array.IndexOf(e.Args, "--edge");   // test flag: "--edge Palette|Style|Softness|Thickness" turns the edge light on for this run only
             if (egAt >= 0 && egAt + 1 < e.Args.Length) { Settings.NoSave = true; var p = e.Args[egAt + 1].Split('|'); _cfg.EdgeLight = true; _cfg.LightPalette = p[0]; if (p.Length > 1) _cfg.LightStyle = p[1]; if (p.Length > 2) _cfg.LightSoft = p[2]; if (p.Length > 3) _cfg.Thickness = double.Parse(p[3]); if (p.Length > 4 && p[4] == "overlay") _cfg.DesktopMode = false; }

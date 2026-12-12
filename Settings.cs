@@ -93,6 +93,7 @@ namespace Glowbeat
         static string PathFile => System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "settings.json");
 
+        public static string LoadError = "";
         public static Settings Load()
         {
             try
@@ -103,6 +104,7 @@ namespace Glowbeat
             catch { }
             try { if (File.Exists(PathFile)) {
                     var st = JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathFile), Opts) ?? new();
+                    if (st.SettingsVersion < 10) st.ShowCoverFlow = true;   // one-time: bring the album covers back (rows in the settings page used to toggle on any click)
                     if (st.SettingsVersion < 9)
                     {   // the edge light's old styles mixed motion and colour: split them
                         (st.LightStyle, st.LightPalette) = st.LightStyle switch
@@ -119,11 +121,11 @@ namespace Glowbeat
                     if (st.SettingsVersion < 2) { st.SettingsVersion = 3; }   // new, better default backdrop
                     if (string.IsNullOrWhiteSpace(st.DiscordAppId)) st.DiscordAppId = new Settings().DiscordAppId;
                     if (string.IsNullOrWhiteSpace(st.DiscordButtonUrl) || st.DiscordButtonUrl.Contains("github.com/fantabtw/lumora")) st.DiscordButtonUrl = DownloadPage;   // the website replaced the GitHub page
-                    st.SettingsVersion = 9;
+                    st.SettingsVersion = 10;
                     return st;
                 } }
-            catch { }
-            return new Settings { SettingsVersion = 9 };
+            catch (Exception ex) { LoadError = ex.GetType().Name + ": " + ex.Message; }
+            return new Settings { SettingsVersion = 10 };
         }
 
         /// Demo mode (--fresh): behave like a brand-new install and never write to disk.

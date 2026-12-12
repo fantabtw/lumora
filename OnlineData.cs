@@ -17,6 +17,41 @@ namespace Glowbeat
     public static class OnlineData
     {
         static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+        /// Network failures go to the log with their real reason (they used to vanish silently).
+        public static void Net(string what, Exception ex)
+        {
+            try { var m = ex.Message; for (var e = ex.InnerException; e != null; e = e.InnerException) m += " <- " + e.GetType().Name + ": " + e.Message;
+                  System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "perf.log"), $"{DateTime.Now:T} network FAILED ({what}): {ex.GetType().Name}: {m}" + Environment.NewLine); } catch { }
+        }
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Windows.Media.Imaging.BitmapSource> _pics = new();
+        /// Downloads a picture with the app's own HTTP client and decodes it off the UI thread. (WPF's built-in "give the image a web
+        /// address" loader goes through the old Windows internet stack, which silently fails on some PCs and left the covers blank.)
+        public static async Task<System.Windows.Media.Imaging.BitmapSource> Picture(string url, int width)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+            var key = width + "|" + url; if (_pics.TryGetValue(key, out var hit)) return hit;
+            try
+            {
+                var pic = await Task.Run(async () =>
+                {
+                    var bytes = await Http.GetByteArrayAsync(url);
+                    var bi = new System.Windows.Media.Imaging.BitmapImage(); bi.BeginInit(); bi.StreamSource = new System.IO.MemoryStream(bytes); bi.DecodePixelWidth = width;
+                    bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bi.EndInit(); bi.Freeze();
+                    return (System.Windows.Media.Imaging.BitmapSource)bi;
+                });
+                if (_pics.Count > 300) _pics.Clear();
+                _pics[key] = pic; return pic;
+            }
+            catch (Exception ex) { Net("picture", ex); return null; }
+        }
+        /// A brush that fills itself in once its picture has downloaded.
+        public static System.Windows.Media.ImageBrush WebBrush(string url, int width)
+        {
+            var b = new System.Windows.Media.ImageBrush { Stretch = System.Windows.Media.Stretch.UniformToFill };
+            _ = Fill(); return b;
+            async Task Fill() { var pic = await Picture(url, width); if (pic != null) b.ImageSource = pic; }
+        }
+        public static void Note(string s) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumora", "perf.log"), $"{DateTime.Now:T} {s}" + Environment.NewLine); } catch { } }
         static OnlineData() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("Lumora/1.0"); }
         static string Big(string u) => u?.Replace("100x100bb", "600x600bb") ?? "";
 
@@ -38,7 +73,7 @@ namespace Glowbeat
                     list.Add(new Album(n, an, Big(r.GetProperty("artworkUrl100").GetString()), y));
                 }
             }
-            catch { }
+            catch (Exception ex) { Net("albums for " + artist, ex); }
             return list.OrderByDescending(a => a.Year).Take(18).ToList();
         }
 

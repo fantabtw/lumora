@@ -134,7 +134,7 @@ namespace Glowbeat
             var row = new Grid { Height = 52, Margin = new Thickness(2) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) }); row.ColumnDefinitions.Add(new ColumnDefinition());
             if (!string.IsNullOrEmpty(art) && Uri.IsWellFormedUriString(art, UriKind.Absolute))
-                row.Children.Add(new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(8), Background = new ImageBrush(new BitmapImage(new Uri(art)) { }) { Stretch = Stretch.UniformToFill } });
+                row.Children.Add(new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(8), Background = OnlineData.WebBrush(art, 96) });
             else
             {
                 var g = T(13, FontWeights.SemiBold, 140); g.Text = glyph ?? "♪"; g.HorizontalAlignment = HorizontalAlignment.Center; g.VerticalAlignment = VerticalAlignment.Center;

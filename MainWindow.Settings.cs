@@ -156,8 +156,10 @@ namespace Glowbeat
             Grid.SetColumn(pill, 1); g.Children.Add(pill);
             void Show() { bool on = get(); pill.Background = on ? new LinearGradientBrush(_a, _b, 0) : W(34); knob.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left; }
             Show();
-            var card = Card(g); card.Tag = label + " " + help; card.Cursor = Cursors.Hand;
-            card.MouseLeftButtonUp += (_, __) => { set(!get()); Show(); Changed(); };
+            var card = Card(g); card.Tag = label + " " + help;
+            // only the switch itself toggles: a click anywhere on the row used to flip it, which made it easy to turn things off by accident
+            pill.Cursor = Cursors.Hand; pill.Background ??= Brushes.Transparent;
+            pill.MouseLeftButtonUp += (_, e) => { set(!get()); Show(); Changed(); e.Handled = true; };
         }
 
         /// A segmented control: the options sit in one rounded track and the chosen one is a white pill.
