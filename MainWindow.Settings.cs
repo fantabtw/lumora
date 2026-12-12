@@ -346,7 +346,19 @@ namespace Glowbeat
             }
 
             // Playback
-            Section("Playback", "How songs start.");
+            Section("Playback", "How songs start, and the volume bar.");
+            Toggle("Volume bar", "A Spotify-style volume bar in the player and on the desktop bar. It changes Spotify's own volume.", () => _cfg.VolumeBar, v => _cfg.VolumeBar = v);
+            Choice("Volume bar colour", VolumeBar.Colors_, () => _cfg.VolumeColor, v =>
+            {
+                if (v == "Custom")
+                {
+                    Color cur; try { cur = (Color)ColorConverter.ConvertFromString(_cfg.VolumeCustomColor); } catch { cur = Colors.White; }
+                    using var d = new WF.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(cur.R, cur.G, cur.B) };
+                    if (d.ShowDialog() != WF.DialogResult.OK) return;
+                    _cfg.VolumeCustomColor = $"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}";
+                }
+                _cfg.VolumeColor = v;
+            }, "Song colours follows the cover of what's playing. Custom opens a colour picker.");
             Toggle("Start every song at 0:15", "Skips intros.", () => _cfg.StartAt15, v => _cfg.StartAt15 = v);
 
             // Performance

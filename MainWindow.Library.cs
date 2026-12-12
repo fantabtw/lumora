@@ -163,7 +163,10 @@ namespace Glowbeat
             btns.Children.Add(Pill("\uE8B1", "Shuffle", false, async () =>
             {
                 await Spotify.SetShuffle(true);
-                var e = liked ? await Spotify.PlayList(uris.OrderBy(_ => Guid.NewGuid())) : await Spotify.PlayContext(pl.Uri);
+                // shuffle on, then start from a random song (starting at song 1 every time made each shuffle open the same way)
+                int count = Math.Max(totalSongs, items.Count);
+                var e = liked ? await Spotify.PlayList(uris.OrderBy(_ => Guid.NewGuid())) : await Spotify.PlayContextAt(pl.Uri, count > 1 ? Random.Shared.Next(count) : 0);
+                if (e != null && !liked) e = await Spotify.PlayContext(pl.Uri);
                 Toast(e ?? $"Shuffling {pl.Name}"); RefreshState();
             }));
             if (items.Count == 0) { LibNote(_libBody, "This playlist has no songs Lumora can read."); return; }

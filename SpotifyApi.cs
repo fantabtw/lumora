@@ -143,7 +143,7 @@ namespace Glowbeat
             return JsonDocument.Parse(txt).RootElement;
         }
 
-        public record PlayerState(string TrackId, bool Shuffle, string Repeat, bool Liked, string ArtUrl = null, string Title = null);
+        public record PlayerState(string TrackId, bool Shuffle, string Repeat, bool Liked, string ArtUrl = null, string Title = null, int Volume = -1);
         public async Task<PlayerState> State()
         {
             var j = await GetJson("me/player");
@@ -153,7 +153,8 @@ namespace Glowbeat
             if (c != null && c.Value.ValueKind == JsonValueKind.Array && c.Value.GetArrayLength() > 0) liked = c.Value[0].GetBoolean();
             string art = null;
             try { var imgs = item.GetProperty("album").GetProperty("images"); if (imgs.GetArrayLength() > 0) art = imgs[0].GetProperty("url").GetString(); } catch { }   // [0] = largest (640px)
-            return new PlayerState(id, j.Value.GetProperty("shuffle_state").GetBoolean(), j.Value.GetProperty("repeat_state").GetString(), liked, art, item.GetProperty("name").GetString());
+            return new PlayerState(id, j.Value.GetProperty("shuffle_state").GetBoolean(), j.Value.GetProperty("repeat_state").GetString(), liked, art, item.GetProperty("name").GetString(),
+                j.Value.TryGetProperty("device", out var dev) && dev.ValueKind == JsonValueKind.Object && dev.TryGetProperty("volume_percent", out var vp) && vp.ValueKind == JsonValueKind.Number ? vp.GetInt32() : -1);
         }
 
         async Task<string> Send(HttpMethod m, string path, string body = null)
@@ -341,6 +342,11 @@ namespace Glowbeat
 
         /// Plays these songs in order (used for lists that have no playlist address of their own, like Liked Songs).
         public Task<string> PlayList(System.Collections.Generic.IEnumerable<string> uris) => Play(JsonSerializer.Serialize(new { uris = uris.Where(x => !string.IsNullOrEmpty(x)).Take(60).ToArray() }));
+
+        /// Starts a playlist/album at a given song number (0 = first). Used by Shuffle to begin somewhere random.
+        public Task<string> PlayContextAt(string ctx, int position) => Play(JsonSerializer.Serialize(new { context_uri = ctx, offset = new { position = Math.Max(0, position) } }));
+        /// Spotify's own volume, 0..100 (needs Premium, like the other playback controls).
+        public Task<string> SetVolume(int percent) => Send(HttpMethod.Put, "me/player/volume?volume_percent=" + Math.Clamp(percent, 0, 100));
 
         public void Disconnect() { _cfg.SpotifyRefresh = null; _token = null; _cfg.Save(); }
 

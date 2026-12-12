@@ -46,6 +46,7 @@ namespace Glowbeat
         readonly Border _results = new() { Visibility = Visibility.Collapsed };
         readonly StackPanel _resultList = new();
         Button _plBtn; bool _searchTyped;
+        readonly VolumeBar _vol = new(110);
         readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(350) };
         Color _a = Color.FromRgb(255, 79, 216), _b = Color.FromRgb(79, 195, 255);
 
@@ -149,7 +150,11 @@ namespace Glowbeat
             _repeat = Icon("", 15, CycleRepeat, 46); ctr.Children.Add(_repeat);
             _like = Icon("", 16, ToggleLike, 46); ctr.Children.Add(_like);
             _shuffle.Opacity = _repeat.Opacity = .45;
-            nps.Children.Add(ctr);
+            // controls stay centred; the volume bar sits at the right end of the same row, like Spotify
+            var ctrRow = new Grid(); ctrRow.Children.Add(ctr);
+            _vol.HorizontalAlignment = HorizontalAlignment.Right; _vol.Margin = new Thickness(0, 0, 4, 0); ctrRow.Children.Add(_vol);
+            _vol.Changed = async v => { if (Spotify?.Connected != true) { Toast("Connect Spotify in Settings to change the volume"); return; } var e = await Spotify.SetVolume(v); if (e != null) Toast(e); };
+            nps.Children.Add(ctrRow);
             left.Children.Add(np);
 
             var lyr = Glass(24); Grid.SetColumn(lyr, 2); lyr.Padding = new Thickness(22, 18, 22, 22); _rightPanel = lyr;
@@ -227,7 +232,7 @@ namespace Glowbeat
             if (_cfg.UseAlbumColors) { _a = _m.ColorA; _b = _m.ColorB; }
             else { _a = (Color)ColorConverter.ConvertFromString(_cfg.CustomColorA); _b = (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB); }
             _fill.Background = new LinearGradientBrush(_a, _b, 0); _flow.SetGlow(_a); Fx.Accent = _a;
-            if (Look.Album != _a) { Look.Album = _a; if (Look.Tint == "Album") Look.Apply(); } _bg.SetColors(_a, _b);
+            if (Look.Album != _a) { Look.Album = _a; if (Look.Tint == "Album") Look.Apply(); } _bg.SetColors(_a, _b); _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
 
             var key = _m.Title + "|" + _m.Artist;
             if (key != _songKey && _m.Title.Length > 0)

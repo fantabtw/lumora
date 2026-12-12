@@ -54,6 +54,9 @@ namespace Glowbeat
         public const string DownloadPage = "https://lumora.lowbeat.workers.dev";   // where the "Get Lumora" button on Discord goes
         /// Master switch: everything Lumora draws on the desktop is paused (the app window still works).
         public bool AllOff { get; set; } = false;
+        public bool VolumeBar { get; set; } = true;
+        public string VolumeColor { get; set; } = "Song colours";
+        public string VolumeCustomColor { get; set; } = "#FFFFFF";
         public string LibraryBackdrop { get; set; } = "Song colours";   // or "Dark"
         public string LibraryRows { get; set; } = "Comfortable";        // or "Compact"
         public bool LibraryCovers { get; set; } = true;

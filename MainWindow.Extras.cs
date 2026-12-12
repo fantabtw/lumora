@@ -253,7 +253,7 @@ namespace Glowbeat
             var shuf = Chip("Shuffle", async () =>
             {
                 CloseDrop(); await Spotify.SetShuffle(true);
-                var e = liked ? await Spotify.PlayList(uris.OrderBy(_ => Guid.NewGuid())) : await Spotify.PlayContext(pl.Uri);
+                var e = liked ? await Spotify.PlayList(uris.OrderBy(_ => Guid.NewGuid())) : await Spotify.PlayContextAt(pl.Uri, uris.Count > 1 ? Random.Shared.Next(uris.Count) : 0);
                 Toast(e ?? $"Shuffling {pl.Name}"); RefreshState();
             }, true);
             shuf.Margin = new Thickness(8, 0, 0, 0); bar.Children.Add(play); bar.Children.Add(shuf); _resultList.Children.Add(bar);
@@ -314,6 +314,8 @@ namespace Glowbeat
         }
         void ShowState()
         {
+            if (_state != null) _vol.Show(_state.Volume);
+            _vol.Visibility = _cfg.VolumeBar ? Visibility.Visible : Visibility.Collapsed; _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
             _shuffle.Opacity = _state?.Shuffle == true ? 1 : .45;
             _shuffle.Foreground = _state?.Shuffle == true ? new SolidColorBrush(_a) : Brushes.White;
             var rep = _state?.Repeat ?? "off";
@@ -358,6 +360,7 @@ namespace Glowbeat
         // ---------- layout toggles ----------
         public void ApplyLayout()
         {
+            _vol.Visibility = _cfg.VolumeBar ? Visibility.Visible : Visibility.Collapsed; _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
             _flow.Visibility = _cfg.ShowCoverFlow ? Visibility.Visible : Visibility.Collapsed;
             bool right = _cfg.ShowLyricsPanel;
             _rightPanel.Visibility = right ? Visibility.Visible : Visibility.Collapsed;

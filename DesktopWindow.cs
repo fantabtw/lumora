@@ -80,6 +80,7 @@ namespace Glowbeat
             vp.Children.Add(new System.Windows.Media.Media3D.ModelVisual3D { Content = new System.Windows.Media.Media3D.AmbientLight(Colors.White) });
             return vp;
         }
+        readonly VolumeBar _vol = new(84);
         readonly EdgeGlow _glow = new() { Visibility = Visibility.Collapsed };
 
         /// Queue, song cards, likes and "play this" come from Spotify's login, so they only apply while Spotify is the app playing.
@@ -251,6 +252,8 @@ namespace Glowbeat
             mid.Children.Add(txt); Grid.SetColumn(mid, 1); g.Children.Add(mid);
 
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(right, 2);
+            _vol.Margin = new Thickness(0, 0, 8, 0); right.Children.Add(_vol);
+            _vol.Changed = async v => { if (SpotifyOn) await _sp.SetVolume(v); };
             right.Children.Add(IconBtn("", 15, ToggleLike, out _likeGlyph));
             right.Children.Add(IconBtn("", 15, () => ToggleLyrics?.Invoke()));
             right.Children.Add(IconBtn("", 15, () => Desktop.ToggleClear()));
@@ -278,6 +281,7 @@ namespace Glowbeat
             _time.Foreground = new SolidColorBrush(Color.FromArgb(225, clock.R, clock.G, clock.B)); _date.Foreground = new SolidColorBrush(clock);
             _prog.Background = new LinearGradientBrush(_a, _cfg.UseAlbumColors ? _m.ColorB : (Color)ColorConverter.ConvertFromString(_cfg.CustomColorB), 0);
             _aurora.SetColors(_a, _m.ColorB); _tintBrush.Color = _a;
+            _vol.Visibility = _cfg.VolumeBar && !_m.IsAppleMusic ? Visibility.Visible : Visibility.Collapsed; _vol.SetColor(VolumeBar.Pick(_cfg.VolumeColor, _cfg.VolumeCustomColor, _a));
             ApplyBackdrop(); ApplyShade();
 
             var sk = _m.Title + "|" + _m.Artist;
@@ -637,6 +641,7 @@ namespace Glowbeat
         }
         void ShowState()
         {
+            if (_state != null) _vol.Show(_state.Volume);
             bool liked = _state?.Liked == true; _likeGlyph.Text = liked ? "" : ""; _likeGlyph.Foreground = liked ? new SolidColorBrush(_a) : Brushes.White;
             var rep = _state?.Repeat ?? "off"; _repeatGlyph.Text = rep == "track" ? "" : ""; _repeatGlyph.Opacity = rep == "off" ? .5 : 1;
         }
